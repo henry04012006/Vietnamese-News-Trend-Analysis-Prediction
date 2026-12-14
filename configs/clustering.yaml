@@ -1,0 +1,61 @@
+# Phase 3: Unsupervised Event Detection (Branch A: Lexical/Entity Stream & Branch B: Online Clustering)
+branch_a_lexical_entity:
+  # Drop generic entities appearing in more than 1.0% of all non-routine articles
+  max_doc_freq_ratio: 0.01
+  # Keep entities/keyphrases appearing in at least 10 distinct articles overall
+  min_doc_freq: 10
+  # Minimum character length for a valid entity or keyphrase
+  min_term_chars: 3
+  # Stop-entities (overly generic locations, agencies, or boilerplate)
+  stop_entities:
+    - "việt nam"
+    - "hà nội"
+    - "tp.hcm"
+    - "tphcm"
+    - "tp hcm"
+    - "tp. hcm"
+    - "thành phố hồ chí minh"
+    - "hồ chí minh"
+    - "sài gòn"
+    - "việt"
+    - "mỹ"
+    - "trung quốc"
+    - "nga"
+    - "nhật bản"
+    - "hàn quốc"
+    - "pháp"
+    - "anh"
+    - "đức"
+    - "thế giới"
+    - "quốc tế"
+    - "chính phủ"
+    - "quốc hội"
+    - "bộ công an"
+    - "công an"
+    - "ubnd"
+    - "thanh niên"
+    - "tuổi trẻ"
+    - "vietnamnet"
+    - "facebook"
+    - "youtube"
+    - "tiktok"
+    - "google"
+    - "zalo"
+  # TF-IDF title keyphrase extraction (complementary to NER entities)
+  tfidf_keyphrases:
+    enabled: true
+    ngram_range: [2, 3]
+    max_features: 8000
+    top_k_per_article: 2
+    min_tfidf_score: 0.28
+
+branch_b_online_clustering:
+  # Current frozen parameters from events_config.json (to be re-validated on 1,356-article GT)
+  embedding_model: "bkai-foundation-models/vietnamese-bi-encoder"
+  ner_model: "underthesea"
+  match_t: 0.72
+  uncertain_t: 0.65
+  max_gap_days: 3
+  max_event_days: 14
+  entity_weight: 0.15
+  entity_conflict_penalty: 0.0

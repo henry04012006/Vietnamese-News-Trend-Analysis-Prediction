@@ -1,0 +1,26 @@
+# Phase 5: Mathematical Trend Definition & Unsupervised Burst Detection
+# References:
+#   - Kleinberg (2003), Data Mining and Knowledge Discovery, doi:10.1023/A:1024940629314
+#   - Fung et al. (2005), VLDB 2005
+#   - Neill (2009), Int. J. Forecasting, doi:10.1016/j.ijforecast.2008.12.002
+#   - Leys et al. (2013), J. Exp. Social Psychology, doi:10.1016/j.jesp.2013.03.013
+
+poisson_surprise:
+  alpha: 0.001            # Right-tail p-value threshold -> S_Pois >= 3.0
+  min_expected_lambda: 0.05
+
+kleinberg:
+  s: 2.5                  # Burst state rate multiplier (lambda_q1 = s * lambda_q0)
+  gamma: 1.0              # Transition cost coefficient tau(q0 -> q1) = gamma * ln(L)
+
+robust_zscore:
+  window_days: 14
+  threshold: 3.0
+  mad_scale: 1.4826
+  eps: 1.0e-6
+
+trend_criteria:
+  min_lift_ratio: 2.5     # y_e(t) / max(lambda_hat, min_expected_lambda) >= k
+  min_daily_articles: 3   # Minimum daily articles m_art to reject 0->1 or 0->2 noise
+  min_event_sources: 2    # Minimum distinct newspapers for event-level trends
+  max_bridge_gap_days: 1  # Allow merging burst days separated by at most 1 quiet/gap day

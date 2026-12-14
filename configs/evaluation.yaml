@@ -1,0 +1,12 @@
+# Phase 7: Unsupervised Evaluation & Rolling Time-Order Validation
+human_precision:
+  top_k_values: [25, 50, 100]
+  stratified_per_year: 15
+  random_state: 42
+
+cross_branch:
+  time_tolerance_days: 1  # Match Branch B event burst with Branch A term burst within +/- 1 day
+
+rolling_stability:
+  freq: "QE"              # Quarterly rolling evaluation windows across 2023-2026
+  embargo_days: 3

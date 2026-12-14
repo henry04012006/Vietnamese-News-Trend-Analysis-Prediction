@@ -1,0 +1,48 @@
+# Canonical data & artifact paths (relative to project root)
+data:
+  raw_dir: data/raw
+  interim_dir: data/interim
+  processed_dir: data/processed
+  annotations_dir: data/annotations
+
+  # Phase 2-3 existing inputs (kept in data/processed to avoid duplicating 1.1 GB)
+  articles_clean: data/processed/articles_clean.parquet
+  coverage_daily: data/processed/coverage_daily.csv
+  articles_clean_report: data/processed/articles_clean_report.json
+  article_events: data/processed/article_events.parquet
+  events: data/processed/events.parquet
+  events_config: data/processed/events_config.json
+
+  # Phase 2 new outputs
+  coverage_mask: data/interim/coverage_mask.parquet
+  article_routine_flags: data/interim/article_routine_flags.parquet
+  raw_audit_summary: data/interim/phase2_raw_audit_summary.json
+
+  # Phase 3 Branch A outputs
+  article_terms: data/interim/article_terms.parquet
+  term_vocab: data/interim/term_vocab.parquet
+  branch_a_summary: data/interim/phase3_branch_a_summary.json
+
+  # Phase 4 outputs (Canonical Time Series)
+  corpus_daily_ts: data/processed/timeseries/corpus_daily_ts.parquet
+  term_entity_daily_ts: data/processed/timeseries/term_entity_daily_ts.parquet
+  event_daily_ts: data/processed/timeseries/event_daily_ts.parquet
+
+  # Phase 5 outputs (Unsupervised Trend Detection)
+  bursts_term_daily: data/processed/trends/bursts_term_daily.parquet
+  bursts_event_daily: data/processed/trends/bursts_event_daily.parquet
+  trend_catalog: data/processed/trends/trend_catalog.parquet
+
+  # Phase 6 outputs (Lifecycle Archetypes)
+  trend_aligned_shapes: data/processed/patterns/trend_aligned_shapes.parquet
+  trend_lifecycle_clusters: data/processed/patterns/trend_lifecycle_clusters.parquet
+
+reports:
+  figures_dir: reports/figures
+  p2_audit_figures: reports/figures/p2_audit
+  p3_clustering_figures: reports/figures/p3_clustering
+  p4_timeseries_figures: reports/figures/p4_timeseries
+  p5_trends_figures: reports/figures/p5_trends
+  p6_patterns_figures: reports/figures/p6_patterns
+  p7_eval_figures: reports/figures/p7_eval
+  phase_summaries_dir: reports/phase_summaries

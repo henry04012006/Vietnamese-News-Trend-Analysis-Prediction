@@ -1,0 +1,53 @@
+# Phase 2: Raw Data Audit, Coverage Mask & Extended Periodic/Routine Filter
+sources:
+  - Thanh Niên
+  - Tuổi Trẻ
+  - VietnamNet
+
+timezone: Asia/Ho_Chi_Minh
+
+coverage_mask:
+  # Minimum fraction of a source's 31-day rolling median to consider that day healthy
+  drop_ratio_threshold: 0.25
+  # Minimum absolute daily count below which a source is flagged as gap/outage
+  min_daily_articles_per_source: 5
+  # Known crawler outages or partial crawl boundary days (YYYY-MM-DD)
+  known_partial_days:
+    - "2026-11-07"
+  known_outage_ranges:
+    - source: "Tuổi Trẻ"
+      start: "2026-05-13"
+      end: "2026-05-15"
+      reason: "Tuoi Tre crawler hiatus (0 articles/day)"
+
+periodic_filter:
+  # Extended regex patterns for recurring daily/weekly bulletins that cause false-positive bursts
+  # Applied case-insensitively on article title
+  categories:
+    gold_and_forex:
+      - "\\bgiá\\s+vàng\\b"
+      - "\\btỷ\\s+giá\\s+(?:usd|ngoại\\s+tệ|trung\\s+tâm)\\b"
+      - "\\bgiá\\s+(?:usd|đô\\s+la|ngoại\\s+tệ)\\s+hôm\\s+nay\\b"
+      - "\\bgiá\\s+(?:xăng|dầu|heo\\s+hơi|cà\\s+phê|hồ\\s+tiêu|lúa\\s+gạo|sầu\\s+riêng)\\s+hôm\\s+nay\\b"
+    weather_and_calendar:
+      - "\\bdự\\s+báo\\s+thời\\s+tiết\\b"
+      - "\\bthời\\s+tiết\\s+(?:hôm\\s+nay|ngày\\s+mai|\\d{1,2}[/-]\\d{1,2})\\b"
+      - "\\blịch\\s+âm\\b"
+      - "\\bâm\\s+lịch\\s+hôm\\s+nay\\b"
+      - "\\btử\\s+vi\\s+(?:hôm\\s+nay|ngày|tuần|12\\s+con\\s+giáp)\\b"
+      - "\\bxem\\s+ngày\\s+tốt\\b"
+    lottery_and_tv_schedule:
+      - "\\bkết\\s+quả\\s+xổ\\s+số\\b"
+      - "\\bxổ\\s+số\\s+(?:hôm\\s+nay|miền\\s+bắc|miền\\s+nam|miền\\s+trung|vietlott)\\b"
+      - "\\b(?:xsmb|xsmn|xsmt)\\s+\\d{1,2}[/-]\\d{1,2}\\b"
+      - "\\blịch\\s+phát\\s+sóng\\b"
+      - "\\btrực\\s+tiếp\\s+xổ\\s+số\\b"
+      - "\\b(?:review|tóm\\s+tắt)\\s+.{0,40}\\btập\\s+\\d+\\b"
+    sports_schedules:
+      - "\\blịch\\s+thi\\s+đấu\\s+(?:bóng\\s+đá|hôm\\s+nay|ngày\\s+mai|vòng)\\b"
+      - "\\bkết\\s+quả\\s+bóng\\s+đá\\s+hôm\\s+nay\\b"
+      - "\\bbảng\\s+xếp\\s+hạng\\s+(?:ngoại\\s+hạng|v-league|la\\s+liga|serie\\s+a)\\b"
+    market_daily_wrap:
+      - "\\bchứng\\s+khoán\\s+(?:hôm\\s+nay|ngày\\s+\\d{1,2})\\b"
+      - "\\bđiểm\\s+tin\\s+(?:sáng|trưa|tối|cuối\\s+ngày)\\b"
+      - "\\btin\\s+tức\\s+(?:sáng|trưa|tối|24h|cuối\\s+ngày)\\s+\\d{1,2}[/-]\\d{1,2}\\b"

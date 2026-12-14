@@ -1,0 +1,13 @@
+# Phase 4: Canonical Time Series Construction
+timeseries:
+  freq: "D"
+  timezone: "Asia/Ho_Chi_Minh"
+  # Causal baseline window W (days strictly before t: [t-W, t-1])
+  baseline_window_days: 14
+  # Empirical Bayes cold-start shrinkage weight kappa
+  cold_start_kappa: 3.0
+  # Post-event zero-padding horizon (days after last_seen to observe decay to 0)
+  post_event_tail_days: 14
+  # Minimum total non-routine articles for an event or term to enter burst-ready panel
+  min_event_total_articles: 2
+  min_term_total_articles: 15
