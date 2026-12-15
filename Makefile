@@ -40,5 +40,8 @@ p6:
 p7:
 	PYTHONPATH=src $(PYTHON) scripts/07_run_unsupervised_evaluation.py
 
+dashboard:
+	PYTHONPATH=src $(PYTHON) -m streamlit run dashboard/app.py
+
 test:
 	PYTHONPATH=src $(PYTHON) -m unittest discover -s tests -v
