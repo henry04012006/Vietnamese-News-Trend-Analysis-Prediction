@@ -56,3 +56,6 @@ data/processed/*
 *.h5
 *.pkl
 *.joblib
+
+# Local planning document
+/replan_unsupervised_trend_timeseries.md
