@@ -1,0 +1,829 @@
+% ==============================================================================
+% HUST Course Project Report — IT4142E: Introduction to Data Science
+% Group 02 | Instructor: Dr. Nguyen Duc Anh
+% Compiler: Overleaf default pdfLaTeX (also compatible with XeLaTeX / LuaLaTeX)
+% ==============================================================================
+\documentclass[11pt,a4paper]{article}
+
+% --- Engine-aware encoding & Vietnamese diacritic support ---------------------
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5,T1]{fontenc}
+  \usepackage{lmodern}
+  \newcommand{\vn}[1]{{\fontencoding{T5}\selectfont #1}}
+\else
+  \usepackage{fontspec}
+  \newcommand{\vn}[1]{#1}
+\fi
+\usepackage[english]{babel}
+
+% --- Page geometry & typography -----------------------------------------------
+\usepackage[a4paper,top=2.3cm,bottom=2.3cm,left=2.3cm,right=2.3cm,headheight=15pt]{geometry}
+\usepackage{microtype}
+\usepackage{setspace}
+\setstretch{1.12}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+% --- Mathematics & scientific notation ----------------------------------------
+\usepackage{amsmath,amssymb,amsfonts,mathtools,bm}
+
+% --- Tables, figures & colors -------------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow,array,longtable}
+\usepackage[table]{xcolor}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf,skip=6pt]{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+
+% --- Brand & Okabe-Ito color palette ------------------------------------------
+\definecolor{hustcrimson}{HTML}{AA1D23}
+\definecolor{hustgold}{HTML}{C59B27}
+\definecolor{hustnavy}{HTML}{1B365D}
+\definecolor{hustblue}{HTML}{0072B2}
+\definecolor{hustteal}{HTML}{009E73}
+\definecolor{hustlight}{HTML}{F5F7FA}
+\definecolor{hustborder}{HTML}{D0D7DE}
+
+% --- Callout boxes & vector diagrams ------------------------------------------
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+\newtcolorbox{overviewbox}[1][Chapter Overview]{
+  enhanced,
+  breakable,
+  colback=hustlight,
+  colframe=hustnavy,
+  coltitle=white,
+  fonttitle=\bfseries\small,
+  title=#1,
+  boxrule=0.8pt,
+  arc=2.5pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt
+}
+
+\newtcolorbox{takehomebox}[1][Key Take-Home Messages]{
+  enhanced,
+  breakable,
+  colback=hustcrimson!4,
+  colframe=hustcrimson,
+  coltitle=white,
+  fonttitle=\bfseries\small,
+  title=#1,
+  boxrule=0.9pt,
+  arc=2.5pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt
+}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+
+% --- Section headers & running page headers -----------------------------------
+\usepackage{titlesec}
+\titleformat{\section}{\Large\bfseries\color{hustnavy}}{\thesection.}{0.55em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{hustcrimson}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{hustnavy}}{\thesubsubsection}{0.5em}{}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{IT4142E --- Introduction to Data Science $\cdot$ Group 02}}
+\fancyhead[R]{\small\textcolor{gray}{Vietnamese News Trend Analysis (2023--2026)}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% --- Hyperlinks ---------------------------------------------------------------
+\usepackage[colorlinks=true,linkcolor=hustnavy,citecolor=hustcrimson,urlcolor=hustblue]{hyperref}
+
+% Custom column types for clean tables
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+% ==============================================================================
+% COVER PAGE (HUST ACADEMIC FORMAT)
+% ==============================================================================
+\begin{titlepage}
+\begin{center}
+    \vspace*{0.2cm}
+    {\large\bfseries\color{hustnavy} HANOI UNIVERSITY OF SCIENCE AND TECHNOLOGY}\\[0.15cm]
+    {\normalsize\bfseries SCHOOL OF INFORMATION AND COMMUNICATION TECHNOLOGY}\\[0.55cm]
+
+    \includegraphics[width=2.9cm]{figures/hust_logo.png}\\[0.55cm]
+
+    {\color{hustcrimson}\rule{0.82\textwidth}{1.4pt}}\\[0.35cm]
+    {\small\bfseries\MakeUppercase{Course Project Final Report $\cdot$ IT4142E: Introduction to Data Science}}\\[0.25cm]
+    {\LARGE\bfseries\color{hustnavy} Unsupervised Event Tracking, Mathematical Burst Detection, and Time-Series Lifecycle Analysis in Vietnamese Online News (2023--2026)}\\[0.25cm]
+    {\color{hustcrimson}\rule{0.82\textwidth}{1.4pt}}\\[0.55cm]
+
+    \begin{tabular}{rl}
+        \textbf{Course Code:} & IT4142E --- Introduction to Data Science \\
+        \textbf{Group:} & Group 02 \\
+        \textbf{Instructor:} & \vn{Dr. Nguyễn Đức Anh} \\
+        \textbf{Repository:} & \href{https://github.com/henry04012006/Vietnamese-News-Trend-Analysis-Prediction}{\texttt{github.com/henry04012006/Vietnamese-News-Trend-Analysis-Prediction}}
+    \end{tabular}
+
+    \vspace{0.65cm}
+    {\normalsize\bfseries\color{hustnavy} Group 02 --- Team Members (9 Members)}\\[0.25cm]
+    {\small
+    \renewcommand{\arraystretch}{1.22}
+    \begin{tabular}{C{1.0cm} L{6.2cm} C{3.4cm} L{3.8cm}}
+        \toprule
+        \rowcolor{hustnavy!10}
+        \textbf{No.} & \textbf{Full Name} & \textbf{Student ID (MSSV)} & \textbf{Primary Role} \\
+        \midrule
+        1 & \vn{[Họ và Tên Thành viên 01]} & \texttt{[202XXXXX]} & Team Lead / Pipeline \\
+        2 & \vn{[Họ và Tên Thành viên 02]} & \texttt{[202XXXXX]} & Data Acquisition \\
+        3 & \vn{[Họ và Tên Thành viên 03]} & \texttt{[202XXXXX]} & Data Auditing \& Cleaning \\
+        4 & \vn{[Họ và Tên Thành viên 04]} & \texttt{[202XXXXX]} & Online Event Clustering \\
+        5 & \vn{[Họ và Tên Thành viên 05]} & \texttt{[202XXXXX]} & Lexical \& Entity Streams \\
+        6 & \vn{[Họ và Tên Thành viên 06]} & \texttt{[202XXXXX]} & Time-Series Architecture \\
+        7 & \vn{[Họ và Tên Thành viên 07]} & \texttt{[202XXXXX]} & Statistical Burst Detection \\
+        8 & \vn{[Họ và Tên Thành viên 08]} & \texttt{[202XXXXX]} & Lifecycle Shape Clustering \\
+        9 & \vn{[Họ và Tên Thành viên 09]} & \texttt{[202XXXXX]} & Validation \& Visualization \\
+        \bottomrule
+    \end{tabular}
+    }
+
+    \vfill
+    {\normalsize Hanoi, December 2026}
+\end{center}
+\end{titlepage}
+
+% ==============================================================================
+% ABSTRACT & TABLE OF CONTENTS
+% ==============================================================================
+\pagenumbering{roman}
+\begin{abstract}
+\noindent
+\textbf{Identifying genuine emerging news trends across multi-year online journalism requires separating real-world events from background reporting volume without relying on pre-labeled training categories.} Online newspapers continuously publish breaking stories about previously unseen incidents while exhibiting severe multi-year volume shifts, crawler interruptions, and recurring daily bulletins. In this study, we design and validate an end-to-end, strictly unsupervised time-series framework over a longitudinal corpus of \textbf{463,995 cleaned Vietnamese news articles} published continuously from January 2023 to November 2026 across three major national outlets (\vn{Tuổi Trẻ}, \vn{Thanh Niên}, and \vn{VietnamNet}). First, we resolve real-world raw data pathologies by constructing a daily collection integrity mask over 1,407 consecutive calendar days and filtering 16,769 periodic bulletins. Second, we track news dynamics along two complementary unsupervised streams: a feature-pivot entity and keyphrase stream (21,496 terms) and a document-pivot online temporal clustering stream (320,842 dynamic events, achieving a consolidated human-evaluated $\text{B}^3\text{ F1}$ of \textbf{0.9330} across 1,356 annotated articles). Third, we transform sparse event records into regular daily time series with explicit zero-filling and a strictly causal Empirical Bayes expected baseline that neutralizes a $3.22\times$ expansion in corpus volume between 2023 and 2026. Fourth, we formalize a mathematical trend definition combining right-tail Poisson surprise, a two-state inhomogeneous Kleinberg burst automaton, and scale-invariant editorial support criteria, uncovering \textbf{1,080 event trend episodes} with \textbf{96.0\% cross-branch confirmation} among the top 100 trends and \textbf{100.0\% online causal detection on or before the peak day}. Finally, shift-invariant spectral shape clustering discovers \textbf{five interpretable news lifecycle archetypes}, providing a rigorous quantitative taxonomy of how news stories ignite, propagate, and decay in Vietnamese digital media.
+\end{abstract}
+
+\tableofcontents
+\newpage
+\pagenumbering{arabic}
+
+% ==============================================================================
+% SECTION 1: INTRODUCTION
+% ==============================================================================
+\section{Introduction}
+
+\begin{overviewbox}[Section 1 Overview: Motivation, Core Problem, and Top-Down System Architecture]
+This section motivates longitudinal news trend analysis in Vietnamese digital journalism and defines the core scientific obstacles addressed by our project. Following a top-down structure, we first explain why continuous multi-year trend discovery is practically valuable (Section~\ref{subsec:topic_motivation}), next diagnose why naive count thresholds and supervised classifiers fail on open-world news streams (Section~\ref{subsec:core_problem}), and finally summarize our four-stage unsupervised time-series architecture and scientific contributions (Section~\ref{subsec:scope_contributions}), illustrated in Figure~\ref{fig:topdown_pipeline}.
+\end{overviewbox}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.55cm,
+    stage/.style={
+        rectangle, rounded corners=3pt, draw=hustnavy, line width=0.9pt,
+        fill=hustlight, text width=3.45cm, minimum height=1.55cm,
+        align=center, font=\footnotesize\bfseries
+    },
+    subbox/.style={
+        rectangle, rounded corners=2pt, draw=hustcrimson, line width=0.8pt,
+        fill=hustcrimson!5, text width=11.5cm, minimum height=0.85cm,
+        align=center, font=\footnotesize
+    },
+    arr/.style={-{Stealth[length=2.4mm,width=1.8mm]}, line width=0.95pt, draw=hustnavy}
+]
+    \node[stage] (s1) {1. Longitudinal Corpus \& Audit\\{\normalfont\scriptsize 463,995 articles (2023--2026)\\Periodic filter \& coverage mask}};
+    \node[stage, right=of s1] (s2) {2. Dual-Branch Unsupervised Tracking\\{\normalfont\scriptsize Branch A: Entity/Keyphrase\\Branch B: Online Event Clusters}};
+    \node[stage, right=of s2] (s3) {3. Canonical Regular Time Series\\{\normalfont\scriptsize Continuous grid, zero-fill vs.\ NaN\\Causal Empirical Bayes baseline}};
+    \node[stage, right=of s3] (s4) {4. Unsupervised Trend \& Lifecycle Discovery\\{\normalfont\scriptsize Poisson + Kleinberg bursts\\Spectral lifecycle archetypes}};
+
+    \draw[arr] (s1) -- (s2);
+    \draw[arr] (s2) -- (s3);
+    \draw[arr] (s3) -- (s4);
+
+    \path ($(s2.south)!0.5!(s3.south)$) coordinate (mid23);
+    \node[subbox, below=0.55cm of mid23] (eval) {
+        \textbf{Time-Order Validation \& Human Verification:} Consolidated 1,356-article $\text{B}^3$ clustering audit $\cdot$ 16-quarter temporal stability $\cdot$ Cross-branch confirmation $\cdot$ Stratified Precision@$K$ audit
+    };
+    \draw[arr, dashed, draw=hustcrimson] (s2.south) |- (eval.west);
+    \draw[arr, dashed, draw=hustcrimson] (s4.south) |- (eval.east);
+\end{tikzpicture}%
+}
+\caption{Top-down end-to-end architecture of our unsupervised Vietnamese news trend discovery and lifecycle analysis pipeline, operating sequentially in strict time order across 2023--2026.}
+\label{fig:topdown_pipeline}
+\end{figure}
+
+\subsection{Topic and Longitudinal Motivation}
+\label{subsec:topic_motivation}
+\textbf{Automated news trend analysis is the computational task of continuously monitoring multi-source digital journalism to identify real-world events that experience sudden, statistically abnormal surges in editorial attention.} In modern media ecosystems, hundreds of news articles are published daily across national outlets covering politics, macroeconomics, natural disasters, education, public health, and international affairs. Manual editorial tracking cannot maintain consistent quantitative comparability across multiple years of streaming publication. Building a longitudinal pipeline that ingests new articles continuously year after year enables researchers, newsroom editors, and policy analysts to distinguish fleeting isolated incidents from major societal waves, measure how rapidly stories diffuse across independent newspapers, and uncover structural laws governing the rise and decay of public attention. Importantly, within this study, a \emph{news trend} measures collective editorial reporting intensity across monitored mainstream newspapers rather than social-media virality or clickstream traffic.
+
+\subsection{The Core Problem in Unlabeled News Streams}
+\label{subsec:core_problem}
+\textbf{Discovering genuine news trends from multi-year streaming articles is fundamentally an open-world unsupervised time-series problem rather than a static supervised classification task.} When designing an operational multi-year news analysis pipeline, four structural challenges invalidate naive volume thresholds and conventional supervised classifiers:
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Absence of predefined event classes in an open world:} Real-world news continuously introduces entirely novel incidents---such as a newly formed typhoon, an unexpected diplomatic summit, or a new judicial investigation---that share no fixed class label with historical events and therefore cannot be handled by closed-set supervised categorization.
+    \item \textbf{Extreme singleton sparsity and sparse event records:} Nearly $85\%$ of all news events consist of a single isolated article, and raw event-by-day aggregations record only active publication dates while omitting quiet zero-article days, breaking standard time-series lag and baseline operators.
+    \item \textbf{Severe multi-year corpus drift and crawler interruptions:} Daily article volume across monitored Vietnamese newspapers expands by $3.22\times$ between 2023 and 2026, while occasional crawler outages create artificial zero-count drops. Under fixed count rules (such as requiring at least 10 articles), early years suffer near-zero detection sensitivity whereas later years suffer massive false-alarm inflation.
+    \item \textbf{Recurring periodic bulletin contamination:} Daily scheduled bulletins---including gold prices, foreign exchange updates, weather forecasts, lottery results, and television schedules---repeat mechanically and trigger spurious bursts unless filtered prior to temporal modeling.
+\end{enumerate}
+
+\subsection{System Scope and Scientific Contributions}
+\label{subsec:scope_contributions}
+\textbf{Our work resolves these four challenges through a strictly causal, fully unsupervised pipeline that unifies online event tracking, canonical regular time-series construction, mathematical burst detection, and spectral lifecycle clustering.} Specifically, our study delivers four tightly integrated contributions:
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Longitudinal multi-source corpus and integrity masking:} We curate 463,995 cleaned Vietnamese news articles spanning January 2023 to November 2026 across three consistent national newspapers, backed by an explicit daily collection integrity mask and an extended periodic bulletin filter.
+    \item \textbf{Dual-branch unsupervised tracking with human verification:} We pair an online entity-aware semantic event clusterer (validated on a 1,356-article human benchmark) with an independent lexical and named-entity stream to enable label-free cross-branch verification.
+    \item \textbf{Principled mathematical trend formulation on canonical time series:} We construct regular daily time-series panels with explicit zero-filling and a strictly causal Empirical Bayes cold-start baseline, defining trend episodes via joint Poisson surprise and inhomogeneous Kleinberg state transitions.
+    \item \textbf{Unsupervised lifecycle taxonomy and rolling time-order validation:} We apply shift-invariant spectral shape clustering to uncover five canonical temporal archetypes of Vietnamese news trends and verify operational stability across 16 consecutive quarterly rolling windows.
+\end{itemize}
+
+% ==============================================================================
+% SECTION 2: LITERATURE RESEARCH
+% ==============================================================================
+\section{Literature Research}
+
+\begin{overviewbox}[Section 2 Overview: Prior Datasets and Methodological Foundations]
+This section reviews existing research underlying streaming news trend discovery. Moving top-down, we first survey how prior studies construct longitudinal news corpora and streaming evaluation benchmarks (Section~\ref{subsec:lit_data}), and then synthesize the three methodological pillars adopted in our pipeline: online event clustering, probabilistic burst detection, and shift-invariant time-series shape clustering (Section~\ref{subsec:lit_methods}), summarized in Table~\ref{tab:lit_summary}.
+\end{overviewbox}
+
+\subsection{News Stream Datasets and Longitudinal Collection Paradigms}
+\label{subsec:lit_data}
+\textbf{Longitudinal news stream research relies on chronologically ordered, multi-source article archives that preserve exact publication timestamps and consistent outlet coverage.} Early Topic Detection and Tracking (TDT) initiatives established the standard paradigm of evaluating event discovery over continuous chronological broadcast and newswire streams rather than shuffled document collections~\cite{allan1998topic}. Subsequent multilingual news streaming benchmarks emphasized that mixing outlets with incompatible historical time spans introduces severe distributional artifacts when tracking multi-year dynamics~\cite{miranda2018multilingual}. In the Vietnamese NLP ecosystem, the \emph{VietOnlineNews} corpus~\cite{vietonlinenews2025} compiled multi-year articles across major Vietnamese portals for 2023--2025, providing a valuable historical foundation. However, static historical snapshots quickly become outdated; operational trend analysis requires coupling historical archives with continuous RSS, sitemap, and archive crawling under strict source-set consistency and explicit logging of collection gaps.
+
+\subsection{Prior Methods for Event Clustering, Burst Detection, and Temporal Shapes}
+\label{subsec:lit_methods}
+\textbf{Prior unsupervised methods for news trend discovery divide into document-pivot online clustering, feature-pivot statistical burst modeling, and shape-based temporal trajectory clustering.}
+\begin{itemize}[leftmargin=1.4em,itemsep=2.5pt,topsep=2pt]
+    \item \textbf{Online entity-aware event clustering:} Document-pivot systems group incoming articles sequentially into dynamic event clusters. Miranda et al.~\cite{miranda2018multilingual} and Saravanakumar et al.~\cite{saravanakumar2021event} demonstrated that combining dense contextual embeddings with named-entity overlap and recency constraints substantially reduces topic conflation (merging distinct incidents that share broad themes). For extrinsic evaluation of open-world clustering, Amig\'{o} et al.~\cite{amigo2009comparison} proved that $\text{B}^3$ precision, recall, and F1 uniquely satisfy formal cluster homogeneity, completeness, and rag-bag constraints superior to purity or entropy.
+    \item \textbf{Probabilistic burst and anomaly detection:} Rather than relying on arbitrary raw count cutoffs, Kleinberg~\cite{kleinberg2003bursty} modeled stream bursts via a hidden state automaton whose transition penalties suppress isolated single-day noise while segmenting sustained high-intensity episodes. Complementarily, Fung et al.~\cite{fung2005parameter} and Neill~\cite{neill2009expectation} formulated expectation-based binomial and Poisson surprise tests against local historical baselines, while Leys et al.~\cite{leys2013detecting} established Median Absolute Deviation (MAD) Z-scores as an outlier-resistant non-parametric alternative when past windows contain prior spikes.
+    \item \textbf{Time-series lifecycle shape clustering:} To understand how media attention evolves around a peak, Yang and Leskovec~\cite{yang2011patterns} introduced K-Spectral Centroid (K-SC) clustering on peak-aligned, $L_2$-normalized news and blog volume curves, revealing that online media stories fall into a small number of universal rise-and-decay archetypes. Paparrizos and Gravano~\cite{paparrizos2015kshape} generalized this principle in $k$-Shape using cross-correlation distance and Rayleigh-quotient eigenvector centroids.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Synthesis of prior literature and how each methodological pillar informs our pipeline.}
+\label{tab:lit_summary}
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{L{3.3cm} L{3.6cm} Y}
+\toprule
+\rowcolor{hustnavy!10}
+\textbf{Research Pillar} & \textbf{Representative Works} & \textbf{Core Mechanism Adopted and Adapted in Our Framework} \\
+\midrule
+Online News Stream Clustering & Allan et al.~\cite{allan1998topic}; Miranda et al.~\cite{miranda2018multilingual}; Saravanakumar et al.~\cite{saravanakumar2021event} & Sequential document-pivot clustering combining dense Vietnamese Bi-Encoder embeddings~\cite{bkai2023biencoder}, named-entity overlap, and bounded temporal active windows; evaluated via $\text{B}^3$ metrics~\cite{amigo2009comparison}. \\
+\addlinespace[2pt]
+Expectation-Based Statistical Bursts & Kleinberg~\cite{kleinberg2003bursty}; Fung et al.~\cite{fung2005parameter}; Neill~\cite{neill2009expectation}; Leys et al.~\cite{leys2013detecting} & Joint right-tail Poisson surprise and inhomogeneous two-state Kleinberg automaton driven by a strictly causal, corpus-drift-normalized Empirical Bayes expected baseline. \\
+\addlinespace[2pt]
+Media Lifecycle Shape Clustering & Yang \& Leskovec~\cite{yang2011patterns}; Paparrizos \& Gravano~\cite{paparrizos2015kshape} & Shift- and scale-invariant spectral centroid clustering on peak-centered 15-day $L_2$-normalized volume-share trajectories. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==============================================================================
+% SECTION 3: DATA PREPARATION
+% ==============================================================================
+\section{Data Preparation}
+
+\begin{overviewbox}[Section 3 Overview: Acquisition, Raw Data Audit, Preprocessing, and Final Dataset]
+This section documents how raw multi-year web articles are transformed into clean, drift-normalized regular time series. Following a top-down sequence, we first justify our data sources using the 5W1H framework (Section~\ref{subsec:data_5w1h}), second audit four empirical pathologies present in the raw corpus before cleaning (Section~\ref{subsec:raw_audit}), third detail our cleaning, periodic bulletin filtering, and daily coverage masking pipeline (Section~\ref{subsec:cleaning_pipeline}), and finally present quantitative statistics, exact tensor shapes, and visual diagnostics of the final prepared dataset (Section~\ref{subsec:final_stats}).
+\end{overviewbox}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.45cm,
+    pbox/.style={
+        rectangle, rounded corners=2.5pt, draw=hustnavy, line width=0.85pt,
+        fill=white, text width=2.75cm, minimum height=1.35cm,
+        align=center, font=\scriptsize\bfseries
+    },
+    arr/.style={-{Stealth[length=2.2mm,width=1.6mm]}, line width=0.9pt, draw=hustcrimson}
+]
+    \node[pbox, fill=hustlight] (p1) {Raw Ingestion\\{\normalfont 2023--2025 Archive + 2026 Continuous Crawl (3 Outlets)}};
+    \node[pbox, right=of p1] (p2) {Text \& Time Standardization\\{\normalfont UTC+07:00, NFC, $<78$ words \& media removal, dedup}};
+    \node[pbox, right=of p2] (p3) {Extended Periodic Filter\\{\normalfont Remove 16,769 recurring bulletins (5 categories)}};
+    \node[pbox, right=of p3] (p4) {Coverage Integrity Mask\\{\normalfont 1,407-day grid flagging 5 outage/partial days}};
+    \node[pbox, fill=hustcrimson!7, draw=hustcrimson, right=of p4] (p5) {Canonical 3-Level Panels\\{\normalfont Corpus, Term, and Event regular daily series}};
+
+    \draw[arr] (p1) -- (p2);
+    \draw[arr] (p2) -- (p3);
+    \draw[arr] (p3) -- (p4);
+    \draw[arr] (p4) -- (p5);
+\end{tikzpicture}%
+}
+\caption{Top-down data preparation pipeline transforming raw multi-year web crawls into clean, masked, regular daily time-series panels.}
+\label{fig:prep_pipeline}
+\end{figure}
+
+\subsection{Data Acquisition and 5W1H Justification}
+\label{subsec:data_5w1h}
+\textbf{Our corpus integrates a three-year historical archive (2023--2025) with continuous automated crawling throughout 2026 across three consistent national Vietnamese newspapers.} To ensure scientific transparency and longitudinal comparability, our collection design is structured rigorously around the 5W1H protocol:
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Where \& What (Sources and Record Schema):} We combine 265,729 historical articles (January 2023--December 2025) from \emph{VietOnlineNews}~\cite{vietonlinenews2025} with 207,544 raw backfilled and periodically crawled articles (January--November 2026) from \vn{Tuổi Trẻ}, \vn{Thanh Niên}, and \vn{VietnamNet}. Every standardized article record preserves unique identifier, headline, lead summary, body text, outlet name, publication timestamp, collection timestamp, canonical URL, and editorial category.
+    \item \textbf{Why (Source Selection and Scope Consistency Rule):} These three outlets are among Vietnam's highest-circulation general-interest newspapers with broad national coverage across politics, society, economics, education, sports, and international news. Crucially, they match the exact three outlets present in the 2023--2025 historical archive. Additional outlets lacking 2023--2025 historical counterparts (such as \vn{VnExpress}) are deliberately excluded from the primary modeling corpus to prevent artificial structural breaks in cross-source diffusion metrics.
+    \item \textbf{When \& Who (Longitudinal Horizon):} The dataset spans \textbf{1,407 consecutive calendar days} from January 1, 2023 to November 7, 2026, operated as a continuously extensible stream where newly crawled daily batches append seamlessly in chronological order.
+    \item \textbf{How (Collection Mechanism):} Articles in 2026 were harvested sequentially by outlet-month partitions via RSS feeds, XML sitemaps, and chronological category archives under polite rate-limiting, recording exact crawl timestamps and HTTP error logs for downstream coverage auditing.
+\end{itemize}
+
+\subsection{Raw Data Audit and Empirical Pathologies}
+\label{subsec:raw_audit}
+\textbf{A systematic audit of the raw multi-year corpus prior to time-series modeling reveals four structural data pathologies that directly distort naive trend detectors.} Inspecting raw daily publication counts and metadata across 2023--2026 uncovers the following empirical properties:
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+    \item \textbf{3.22$\times$ multi-year volume drift and outlet asymmetry:} Total daily median publication volume across the three outlets rises from \textbf{208.0 articles/day} in 2023 to 237.0 in 2024, 304.0 in 2025, and \textbf{669.0 articles/day} in 2026 (Figure~\ref{fig:phase2_audit}A). Most notably, \vn{Tuổi Trẻ}'s median daily volume expands by $7.75\times$ from 28.0 articles/day in 2023 to 217.0 articles/day in 2026 due to denser direct crawling compared to historical archive sampling.
+    \item \textbf{Crawler interruptions versus genuine zero-article days:} While all three newspapers publish every day of the year, raw daily logs exhibit isolated collection dropouts---most prominently a three-day crawler outage on \vn{Tuổi Trẻ} from May 13 to May 15, 2026 (0 articles recorded), an anomalous drop on January 25, 2023 (5 articles on \vn{Tuổi Trẻ}), and an incomplete boundary crawl on November 7, 2026. Treating these collection gaps as genuine ``zero news'' days corrupts rolling baselines.
+    \item \textbf{Severe editorial category inconsistency:} Whereas 2023--2025 records carry standardized 13-category labels ($0.0\%$ missing), $100.0\%$ of 2026 \vn{Thanh Niên} articles lack category metadata (mapped to \emph{Unknown}), and $4.2\%$--$7.1\%$ of 2026 \vn{VietnamNet} and \vn{Tuổi Trẻ} articles fall outside historical category mappings. Consequently, unsupervised trend discovery must never depend on hard category partitioning.
+    \item \textbf{High-frequency periodic bulletin noise:} Thousands of templated daily articles report routine gold prices, USD exchange rates, weather forecasts, lottery draws, and football fixture tables. Because their headlines share high lexical and entity overlap across consecutive days, they generate severe false-positive burst alarms if retained.
+\end{enumerate}
+
+\subsection{Data Cleaning, Periodic Bulletin Filtering, and Coverage Integrity Masking}
+\label{subsec:cleaning_pipeline}
+\textbf{Our preprocessing pipeline eliminates malformed records, removes 16,769 recurring periodic bulletins, and generates an explicit daily coverage integrity mask $M(t) \in \{0, 1\}$.} Proceeding sequentially from raw crawls, we execute three deterministic stages:
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Document standardization and deduplication:} All URLs are canonicalized, timestamps are converted to \texttt{Asia/Ho\_Chi\_Minh} ($\text{UTC}+07{:}00$), and Vietnamese text is normalized to Unicode NFC. Non-textual pages (video, photo galleries, podcasts), articles missing headlines or body text, ultra-short stubs ($<78$ words), and 548 exact or near-duplicate articles are removed, yielding \textbf{463,995 clean articles}.
+    \item \textbf{Extended five-family periodic bulletin filter:} Building upon initial routine tagging (12,659 articles), we apply an extended regular-expression taxonomy targeting five recurring bulletin families: \emph{gold and foreign exchange/commodity prices} (6,524 articles), \emph{lottery results and TV episode guides} (1,591), \emph{daily sports schedules and standings} (1,386), \emph{daily weather and lunar/horoscope calendars} (1,148), and \emph{daily market/news roundups} (317), alongside 5,803 legacy routine items. In total, \textbf{16,769 periodic articles} ($+4,110$ newly caught) are excluded from trend candidacy, leaving \textbf{447,226 non-routine event articles} (Figure~\ref{fig:phase2_audit}B).
+    \item \textbf{Machine-readable coverage integrity mask:} For each outlet and each day across the 1,407-day calendar, days falling below $25\%$ of the outlet's local 31-day rolling median, below 5 absolute articles, within known crawler outages, or on partial boundary dates are flagged. The global validity indicator $M(t) = 1$ holds on \textbf{1,402 healthy days} and sets $M(t) = 0$ on \textbf{5 invalid days}, ensuring downstream time series assign \texttt{NaN} rather than $0$ during collection gaps.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig01_raw_audit_and_filtering.png}
+\caption{Raw data audit and preprocessing diagnostics: (A) $3.22\times$ daily corpus volume expansion across 2023--2026 with masked crawler-outage and partial-crawl days highlighted in red; (B) breakdown of 16,769 recurring periodic bulletins removed prior to trend detection.}
+\label{fig:phase2_audit}
+\end{figure}
+
+\subsection{Final Dataset Statistics, Data Shapes, and Canonical Visualization}
+\label{subsec:final_stats}
+\textbf{The final prepared dataset comprises three synchronized, regular daily time-series panels spanning 1,407 calendar days, exhibiting a classic heavy-tailed power-law event size distribution.} Table~\ref{tab:final_dataset_shapes} reports the exact schema, granularity, and matrix/panel shapes of every prepared data layer entering our unsupervised detectors. Figure~\ref{fig:phase4_overview} visualizes the Level-0 non-routine corpus trajectory $N(t)$ alongside the log-log event scale distribution: out of 320,055 non-routine events, $85.0\%$ (272,130) are single-article singletons, whereas \textbf{47,925 multi-article events} ($\ge 2$ non-routine articles) enter the Level-2 event time-series panel. Expanding each multi-article event continuously from its first appearance through a 14-day post-event decay tail produces \textbf{786,034 event-day observations}, of which \textbf{86.39\% are explicitly zero-filled quiet days} and 5,052 rows are masked as \texttt{NaN} during the 5 invalid corpus days. Figure~\ref{fig:phase4_examples} illustrates how regular zero-filled event trajectories pair cleanly with our strictly causal expected baseline $\hat{\lambda}_e(t)$.
+
+\begin{table}[H]
+\centering
+\caption{Final prepared dataset statistics and explicit data shapes across all pipeline layers.}
+\label{tab:final_dataset_shapes}
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{L{3.9cm} L{2.8cm} R{2.7cm} Y}
+\toprule
+\rowcolor{hustnavy!10}
+\textbf{Prepared Data Layer} & \textbf{Granularity} & \textbf{Exact Shape} & \textbf{Key Variables and Structural Properties} \\
+\midrule
+Cleaned Article Corpus & 1 row / article & $463,995 \times 16$ & Standardized $\text{UTC}+07{:}00$ articles; 16,769 flagged periodic, \textbf{447,226 non-routine} articles retained. \\
+\addlinespace[2pt]
+Daily Coverage Mask & 1 row / day & $1,407 \times 11$ & Continuous calendar (Jan 1, 2023--Nov 7, 2026); 1,402 valid days ($M(t)=1$), 5 masked days ($M(t)=0$). \\
+\addlinespace[2pt]
+Level-0 Corpus Time Series & $\text{corpus} \times \text{day}$ & $1,407 \times 10$ & Daily non-routine total $N(t)$, per-outlet counts, active event counts, and causal prior $p_0(t)$. \\
+\addlinespace[2pt]
+Level-1 Lexical/Entity Panel (Branch A) & $\text{term} \times \text{day}$ & $11,891,964 \times 8$ & Dense regular matrix ($8,452 \text{ burst-eligible terms} \times 1,407 \text{ days}$): 3,740 NER entities and 4,712 keyphrases. \\
+\addlinespace[2pt]
+Level-2 Event Time-Series Panel (Branch B) & $\text{event} \times \text{day}$ & $786,034 \times 10$ & Continuous daily spans for \textbf{47,925 multi-article events} including $+14\text{-day}$ decay tail ($86.39\%$ zero-filled). \\
+\addlinespace[2pt]
+Peak-Aligned Shape Matrix & $\text{trend} \times \text{offset}$ & $1,080 \times 15$ & Unit-$L_2$ volume-share trajectories over $\tau \in [-5, +9]$ days around peak for lifecycle clustering. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig03_corpus_trajectory_and_powerlaw.png}
+\caption{Final prepared dataset overview: (A) Level-0 daily non-routine article volume $N(t)$ and active event count (14-day rolling means, masked outage days excluded); (B) heavy-tailed power-law distribution of event sizes showing the multi-article panel cutoff ($\ge 2$ articles, $n = 47,925$ events).}
+\label{fig:phase4_overview}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig04_canonical_timeseries_baseline.png}
+\caption{Canonical regular event time-series examples demonstrating continuous daily reindexing, explicit $+14\text{-day}$ post-event zero-fill decay tails, and strictly causal Empirical Bayes expected baselines $\hat{\lambda}_e(t)$ (red curves) tracking observed daily counts $y_e(t)$ (blue bars).}
+\label{fig:phase4_examples}
+\end{figure}
+
+% ==============================================================================
+% SECTION 4: PROBLEM FORMULATION
+% ==============================================================================
+\section{Problem Formulation}
+
+\begin{overviewbox}[Section 4 Overview: Conceptual Hierarchy, Input--Output Spaces, and Mathematical Trend Definition]
+This section translates news trend discovery into a rigorous mathematical specification without supervised training labels. Proceeding top-down, we first distinguish events, trends, and lifecycle archetypes conceptually (Section~\ref{subsec:hierarchy}), second formalize the exact mathematical inputs, outputs, and tensor shapes of each unsupervised task (Section~\ref{subsec:io_math}), and third derive the complete statistical formulation of a news trend episode (Section~\ref{subsec:math_trend_def}).
+\end{overviewbox}
+
+\subsection{Conceptual Hierarchy: Events, Trends, and Lifecycle Archetypes}
+\label{subsec:hierarchy}
+\textbf{An event, a trend, and a lifecycle archetype represent three distinct levels of unsupervised abstraction over a chronological news stream.} First, an \emph{event} is a cluster of articles reporting on the same specific real-world incident within a bounded temporal window; the vast majority of events ($85.0\%$) consist of a single routine news report and never become trends. Second, a \emph{trend} is a contiguous temporal episode during which an event's (or lexical entity's) corpus-normalized reporting intensity surges abnormally above its own causal historical expectation across multiple independent newsrooms. Third, a \emph{lifecycle archetype} is a scale-invariant temporal shape class summarizing how a trend's intensity builds up before its peak and decays afterward.
+
+\subsection{Mathematical Input--Output Specification and Tensor Shapes}
+\label{subsec:io_math}
+\textbf{Given an unlabeled chronological stream of news articles and a daily collection mask, our framework maps raw documents into ranked trend episodes and lifecycle cluster assignments.} Formally:
+\begin{itemize}[leftmargin=1.4em,itemsep=2.5pt,topsep=2pt]
+    \item \textbf{Streaming Document Input:} Let $\mathcal{D} = \{a_1, a_2, \dots, a_N\}$ ($N = 447,226$ non-routine articles) be ordered chronologically by publication timestamp $t(a_i)$ across discrete calendar days $\mathcal{T} = \{1, 2, \dots, T\}$ ($T = 1,407$), accompanied by daily outlet coverage mask $M: \mathcal{T} \to \{0, 1\}$ and daily non-routine corpus volume $N(t) = \sum_{a \in \mathcal{D}} \mathbb{I}[\text{day}(a) = t]$.
+    \item \textbf{Task 1 Output (Online Event Partitioning \& Lexical Stream):} Without fixed class labels, online clustering partitions $\mathcal{D}$ into dynamic event identifiers $\mathcal{E} = \{e_1, \dots, e_{|\mathcal{E}|}\}$ ($|\mathcal{E}| = 320,055$), while lexical extraction maps $\mathcal{D}$ onto salient entities and keyphrases $\mathcal{V}$ ($|\mathcal{V}_{\text{elig}}| = 8,452$). Aggregating over regular daily grids yields observed count series $y_e(t) \in \mathbb{N}_0 \cup \{\text{NaN}\}$:
+    \begin{equation}
+        y_e(t) =
+        \begin{cases}
+            \text{count}(e, t), & \text{if } M(t) = 1 \quad (\text{explicitly } 0 \text{ on valid quiet days}), \\
+            \text{NaN}, & \text{if } M(t) = 0 \quad (\text{excluded from baseline estimation}).
+        \end{cases}
+    \label{eq:masked_series}
+    \end{equation}
+    \item \textbf{Task 2 Output (Unsupervised Trend Episode Catalog):} For every multi-article event $e \in \mathcal{E}_{\ge 2}$ ($47,925$ series) and eligible term $v \in \mathcal{V}_{\text{elig}}$ ($8,452$ series), statistical burst detection outputs a ranked catalog $\mathcal{C}_{\text{trend}} = \{\tau_1, \dots, \tau_M\}$ where each trend episode is a tuple:
+    \begin{equation}
+        \tau_m = \big(e_m,\; t_{\text{onset}},\; t_{\text{peak}},\; t_{\text{end}},\; W_{\text{trend}},\; S_{\max},\; \text{Lift}_{\max},\; c_{\text{cross}}\big),
+    \end{equation}
+    recording object identity, episode boundaries, Kleinberg burst weight $W_{\text{trend}} \in \mathbb{R}_{>0}$, peak Poisson surprise $S_{\max}$, maximum lift ratio, and cross-branch confirmation indicator $c_{\text{cross}} \in \{0, 1\}$.
+    \item \textbf{Task 3 Output (Lifecycle Shape Partitioning):} Extracting peak-centered windows $[t_{\text{peak}}-5,\, t_{\text{peak}}+9]$ forms the unit-$L_2$ shape matrix $\tilde{\mathbf{X}} \in \mathbb{R}_{\ge 0}^{M_{\text{ev}} \times 15}$ ($1,080 \times 15$), which spectral shape clustering maps onto $K^*$ canonical centroid trajectories $\{\tilde{\bm{\mu}}_1, \dots, \tilde{\bm{\mu}}_{K^*}\} \subset \mathbb{R}_{\ge 0}^{15}$ and cluster assignments $z_m \in \{0, \dots, K^*-1\}$.
+\end{itemize}
+
+\subsection{Formal Mathematical Definition of an Unsupervised News Trend}
+\label{subsec:math_trend_def}
+\textbf{A news trend is formally defined as a maximal contiguous interval of burst days on which an object's reporting volume simultaneously achieves statistical Poisson surprise, high-state Kleinberg persistence, relative lift, and multi-source editorial support relative to its strictly causal expected baseline.}
+
+\paragraph{Step 1: Corpus-Drift Normalization and Causal Empirical Bayes Expected Baseline.}
+To eliminate the $3.22\times$ expansion in daily corpus size between 2023 and 2026, we define daily volume share $p_e(t) = y_e(t) / N(t)$ for $M(t) = 1$. At day $t$, baseline estimation is restricted strictly to the causal lookback window of valid past days $\mathcal{W}(t) = \{\tau \in [t - W,\, t - 1] \mid M(\tau) = 1\}$ with $W = 14$ days. To handle newly emerging events on Day 0 (cold start, where historical observations are empty or sparse) without division by zero, we estimate expected baseline share $\hat{p}_e(t)$ via Empirical Bayes shrinkage~\cite{neill2009expectation,fung2005parameter} toward a stationary background share prior $p_0 = 0.0020$ ($0.20\%$ of daily volume) with pseudocount weight $\kappa = 3.0$:
+\begin{equation}
+    \hat{p}_e(t) = \frac{\sum_{\tau \in \mathcal{W}_e(t)} y_e(\tau) + \kappa \cdot p_0 \cdot \bar{N}_{\mathcal{W}(t)}}{\sum_{\tau \in \mathcal{W}_e(t)} N(\tau) + \kappa \cdot \bar{N}_{\mathcal{W}(t)}}, \qquad \hat{\lambda}_e(t) = N(t)\cdot \hat{p}_e(t),
+\label{eq:causal_baseline}
+\end{equation}
+where $\bar{N}_{\mathcal{W}(t)}$ is the mean valid daily corpus size in $\mathcal{W}(t)$ and $\hat{\lambda}_e(t)$ is the expected baseline article count on day $t$. Because $\hat{\lambda}_e(t)$ scales proportionally with $N(t)$, a single statistical law operates consistently across low-volume 2023 days ($N(t)\approx 200 \Rightarrow \hat{\lambda}_0 \approx 0.40$) and high-volume 2026 days ($N(t)\approx 670 \Rightarrow \hat{\lambda}_0 \approx 1.34$).
+
+\paragraph{Step 2: Three Complementary Unsupervised Burst Statistics.}
+Let $\lambda_0(t) = \max(\hat{\lambda}_e(t), \lambda_{\min})$ with $\lambda_{\min} = 0.05$. At each valid day $t$, we evaluate:
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Right-Tail Poisson Surprise}~\cite{fung2005parameter,neill2009expectation}: Under the null background regime $Y_e(t) \sim \text{Poisson}(\lambda_0(t))$, the log-surprise score is:
+    \begin{equation}
+        S_{\text{Pois}}(e, t) = -\log_{10}\mathbb{P}\!\left(Y \ge y_e(t) \;\middle|\; Y \sim \text{Poisson}(\lambda_0(t))\right) = -\log_{10}\!\left(1 - \sum_{j=0}^{y_e(t)-1} \frac{e^{-\lambda_0(t)} \lambda_0(t)^j}{j!}\right).
+    \label{eq:poisson_surprise}
+    \end{equation}
+    \item \textbf{Two-State Inhomogeneous Kleinberg Automaton}~\cite{kleinberg2003bursty}: Let hidden state $q_t \in \{0, 1\}$ emit counts at rate $\lambda_0(t)$ in base state $q_t=0$ and amplified rate $\lambda_1(t) = s\cdot \lambda_0(t)$ ($s = 2.5$) in burst state $q_t=1$, with upward transition penalty $\tau(0 \to 1) = \gamma \ln L_{\text{valid}}$ ($\gamma = 1.0$) and $\tau(1 \to 0) = 0$. Minimizing total cost
+    \begin{equation}
+        \mathcal{C}(\mathbf{q}) = \sum_{t=1}^{L} \tau(q_{t-1} \to q_t) + \sum_{t:\, M(t)=1} \Big(\lambda_{q_t}(t) - y_e(t)\ln \lambda_{q_t}(t)\Big)
+    \label{eq:kleinberg_cost}
+    \end{equation}
+    yields both the optimal retrospective Viterbi state $q_t^* \in \{0, 1\}$ and the strictly causal forward-filtered state $q_t^{\text{online}} \in \{0, 1\}$ (computed from observations $\le t$ only). The daily log-likelihood advantage of the burst state is $\delta_e(t) = y_e(t)\ln s - (s - 1)\lambda_0(t)$.
+    \item \textbf{Causal Robust MAD Z-Score}~\cite{leys2013detecting}: As a non-parametric diagnostic on log-shares $x_e(\tau) = \ln(p_e(\tau) + \epsilon)$ ($\epsilon = 10^{-6}$), we compute $Z_{\text{rob}}(e,t) = \big(x_e(t) - \text{median}_{\mathcal{W}(t)}(x)\big) / \big(1.4826\cdot \text{MAD}_{\mathcal{W}(t)}(x) + 0.25\big)$.
+\end{enumerate}
+
+\paragraph{Step 3: Burst-Day Conjunction and Episode Ranking Weight.}
+A valid day $t$ ($M(t)=1$) is confirmed as a burst day ($B_e(t) = 1$) if and only if:
+\begin{equation}
+    \underbrace{S_{\text{Pois}}(e,t) \ge -\log_{10}\alpha}_{\alpha = 10^{-3}\; (\ge 3.0)}
+    \;\land\;
+    \underbrace{q_t^* = 1}_{\text{Kleinberg burst}}
+    \;\land\;
+    \underbrace{\frac{y_e(t)}{\lambda_0(t)} \ge k}_{k = 2.5}
+    \;\land\;
+    \underbrace{y_e(t) \ge m_{\text{art}} \;\land\; p_e(t) \ge p_{\min}}_{m_{\text{art}}=3,\; p_{\min}=0.75\%}
+    \;\land\;
+    \underbrace{U_e(t) \ge m_{\text{src}}}_{m_{\text{src}}=2\text{ outlets}},
+\label{eq:burst_conjunction}
+\end{equation}
+where $U_e(t)$ denotes cumulative distinct outlets covering event $e$ by day $t$ (or daily outlets for lexical terms). Contiguous days with $B_e(t)=1$ separated by at most $g_{\max} = 1$ valid quiet day are merged into a \textbf{Trend Episode} $[t_{\text{onset}}, t_{\text{end}}]$ with peak $t_{\text{peak}} = \arg\max_{t \in [t_{\text{onset}}, t_{\text{end}}]} p_e(t)$ and ranked by total Kleinberg episode weight:
+\begin{equation}
+    W_{\text{trend}}\big(e;\, t_{\text{onset}}, t_{\text{end}}\big) = \sum_{t = t_{\text{onset}}}^{t_{\text{end}}} \max\!\big(0,\; \delta_e(t)\big).
+\label{eq:burst_weight}
+\end{equation}
+
+% ==============================================================================
+% SECTION 5: METHODS
+% ==============================================================================
+\section{Methods}
+
+\begin{overviewbox}[Section 5 Overview: Unsupervised Algorithms and Reproducible Implementation]
+This section details the algorithmic methods designed to match heavy-tailed, unlabeled streaming news data. Moving top-down, we describe dual-branch unsupervised stream extraction (Section~\ref{subsec:method_dual_branch}), canonical regular time-series construction (Section~\ref{subsec:method_ts}), multi-detector burst segmentation and cross-branch linking (Section~\ref{subsec:method_burst}), shift-invariant spectral shape clustering (Section~\ref{subsec:method_ksc}), and our continuous daily operational protocol and public repository (Section~\ref{subsec:method_ops}).
+\end{overviewbox}
+
+\subsection{Dual-Branch Unsupervised Stream Extraction}
+\label{subsec:method_dual_branch}
+\textbf{Our pipeline extracts two orthogonal unsupervised representations---a feature-pivot lexical/entity stream (Branch A) and a document-pivot online event clustering stream (Branch B)---so that trend discovery can be cross-verified without manual labels.}
+\begin{itemize}[leftmargin=1.4em,itemsep=2.5pt,topsep=2pt]
+    \item \textbf{Branch A (Feature-Pivot Lexical and Named-Entity Stream):} From all 447,226 non-routine articles, we extract normalized named entities via Vietnamese NER alongside top-2 sublinear TF-IDF headline $n$-grams ($n \in \{2, 3\}$, minimum score $0.28$). To isolate event-discriminative terms, we remove generic stop-entities (such as national or municipal names appearing indiscriminately every day), enforce a minimum support of 10 articles, and cap maximum document frequency at $1.0\%$ of the corpus. This yields \textbf{1,496,542 article--term links} across \textbf{13,781 NER entities} and \textbf{7,715 salient keyphrases}, covering \textbf{98.91\%} of all non-routine articles with \textbf{93.55\%} of retained terms appearing across at least two newspapers (Figure~\ref{fig:branch_a_terms}).
+    \item \textbf{Branch B (Document-Pivot Online Temporal Event Clustering):} Incoming articles are processed strictly in publication order. Each article's headline and lead paragraph are encoded into dense semantic vectors using the Vietnamese Bi-Encoder~\cite{bkai2023biencoder} and paired with extracted named entities~\cite{saravanakumar2021event}. An incoming article is compared solely against currently active events whose most recent article occurred within 3 days and whose total age does not exceed 14 days. The composite similarity combines $0.5 \times$ cosine similarity to the cluster centroid, $0.5 \times$ maximum cosine similarity to the 5 most recent cluster articles, and a $+0.15$ entity-overlap bonus. Articles scoring $\ge 0.72$ (or $\in [0.65, 0.72)$ under cautious review) join the best candidate cluster; articles below $0.65$ initialize a new event identifier on the fly without retraining, preserving singletons at Day 0.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig02_lexical_entity_stream.png}
+\caption{Branch A feature-pivot stream overview: top 15 filtered named entities (left) and top 15 salient headline keyphrases (right), achieving $98.9\%$ article coverage across 447,226 non-routine articles.}
+\label{fig:branch_a_terms}
+\end{figure}
+
+\subsection{Canonical Multi-Level Regular Time-Series Construction}
+\label{subsec:method_ts}
+\textbf{We convert sparse article timestamps into strictly regular daily time-series panels using O(T) prefix-sum operators that guarantee zero future information leakage.} Standardizing time series across three levels eliminates subtle temporal bugs: Level 0 tracks daily valid corpus totals $N(t)$ across all 1,407 calendar days; Level 1 constructs a dense $8,452 \times 1,407$ matrix for all burst-eligible terms ($\ge 15$ total articles and peak daily count $\ge 3$); and Level 2 reindexes each of the 47,925 multi-article events onto a contiguous daily calendar from its birth date through 14 days past its final article. Valid quiet days receive explicit $0$ counts, whereas the 5 invalid days with $M(t)=0$ receive \texttt{NaN}. Cumulative numerator and denominator sums in Equation~\eqref{eq:causal_baseline} are evaluated over indices $[t-14,\, t-1]$, guaranteeing mathematically that altering future counts $y_e(t), y_e(t+1), \dots$ has zero effect on $\hat{\lambda}_e(t)$.
+
+\subsection{Multi-Detector Burst Identification and Cross-Branch Linking}
+\label{subsec:method_burst}
+\textbf{Burst detection executes identically across both branches in dual retrospective-Viterbi and causal-forward modes, linking event trends to concurrent entity bursts for label-free validation.} For historical cataloging, dynamic-programming Viterbi decoding solves Equation~\eqref{eq:kleinberg_cost} to recover exact episode boundaries $[t_{\text{onset}}, t_{\text{end}}]$, while forward-only causal filtering records the exact day $t_{\text{online}}$ at which an operational monitor triggers in real time using data $\le t$. Next, an Event Trend in Branch B is marked \emph{cross-branch confirmed} ($c_{\text{cross}} = 1$) if at least one non-routine article belonging to that event carries a Branch-A entity or keyphrase experiencing an active Term Burst Episode overlapping $[t_{\text{onset}} - 1,\, t_{\text{end}} + 1]$.
+
+\subsection{Shift-Invariant Spectral Lifecycle Clustering}
+\label{subsec:method_ksc}
+\textbf{To discover canonical temporal patterns of media attention without amplitude bias, we cluster peak-centered, $L_2$-normalized event trend trajectories using shift-invariant spectral centroid clustering.} Elementary distance models such as Euclidean $K$-Means fail on heavy-tailed news pulses because minor one-day phase shifts around peak coverage double Euclidean error, while raw volume differences group large events separately from identically shaped medium events. Adapting K-SC~\cite{yang2011patterns} and $k$-Shape~\cite{paparrizos2015kshape}, we extract the 15-day volume-share window $[t_{\text{peak}}-5,\, t_{\text{peak}}+9]$ for every detected event trend, linearly interpolate across isolated masked days, and normalize each vector to unit $L_2$ norm ($\|\tilde{\mathbf{x}}_i\|_2 = 1$). Distance between trajectory $\tilde{\mathbf{x}}$ and unit centroid $\tilde{\bm{\mu}}_k$ permits bounded integer phase shift $\Delta \in \{-1, 0, +1\}$:
+\begin{equation}
+    d_{\text{shape}}(\tilde{\mathbf{x}}, \tilde{\bm{\mu}}_k) = 1 - \max_{\Delta \in \{-1, 0, +1\}} \big\langle \tilde{\mathbf{x}},\; S_\Delta(\tilde{\bm{\mu}}_k) \big\rangle,
+\label{eq:shape_dist}
+\end{equation}
+where $S_\Delta$ denotes zero-padded renormed shift. Given phase-aligned cluster members $\mathbf{X}_k$, maximizing within-cluster squared cosine similarity $\tilde{\bm{\mu}}_k^\top (\mathbf{X}_k^\top \mathbf{X}_k)\tilde{\bm{\mu}}_k$ subject to $\|\tilde{\bm{\mu}}_k\|_2 = 1$ yields the principal Perron--Frobenius eigenvector of $\mathbf{X}_k^\top \mathbf{X}_k$. Candidate cluster counts $K \in \{3, 4, 5, 6\}$ are selected intrinsically via shift-invariant Silhouette Score and Davies--Bouldin Index.
+
+\subsection{Continuous Daily Streaming Protocol and Open Repository}
+\label{subsec:method_ops}
+\textbf{The entire analytical framework is engineered for continuous daily incremental inference and full scientific reproducibility.} During daily operation, newly crawled articles are standardized, filtered against periodic bulletin rules, matched online to active event clusters, appended to the daily time-series grid, and scored by the causal forward Kleinberg filter to surface active emerging trends on an interactive analytical dashboard. All reproducible experiments, configurations, mathematical specifications, and automated causal verification suites are publicly available at our official repository:
+\begin{center}
+    \fcolorbox{hustnavy}{hustlight}{%
+        \parbox{0.92\textwidth}{\centering\small
+        \textbf{Official Project GitHub Repository:}\\
+        \href{https://github.com/henry04012006/Vietnamese-News-Trend-Analysis-Prediction}{\texttt{https://github.com/henry04012006/Vietnamese-News-Trend-Analysis-Prediction}}}%
+    }
+\end{center}
+
+% ==============================================================================
+% SECTION 6: EXPERIMENTAL SETUP AND RESULTS
+% ==============================================================================
+\section{Experimental Setup and Results}
+
+\begin{overviewbox}[Section 6 Overview: Time-Order Evaluation Protocol, Metrics, and Empirical Findings]
+This section establishes our strict time-order validation setup and presents quantitative results across all four unsupervised stages. Top-down, we first justify our rolling-origin time-order evaluation protocol and human benchmark subsets (Section~\ref{subsec:eval_setup}), second define all evaluation criteria (Section~\ref{subsec:eval_metrics}), and then present empirical results for online event clustering (Section~\ref{subsec:res_clustering}), unsupervised trend detection and cross-branch agreement (Section~\ref{subsec:res_trends}), lifecycle archetype discovery (Section~\ref{subsec:res_lifecycles}), and 16-quarter rolling stability, hyperparameter sensitivity, online timeliness, and error analysis (Section~\ref{subsec:res_stability}).
+\end{overviewbox}
+
+\subsection{Time-Order Evaluation Setup and Benchmark Subsets}
+\label{subsec:eval_setup}
+\textbf{All evaluations strictly enforce chronological time order and rolling-origin partitioning, prohibiting random $K$-fold cross-validation to prevent temporal lookahead leakage.} Because daily reporting series exhibit strong autocorrelation and 14-day sliding causal baselines overlap across consecutive days, random shuffling leaks post-peak intensity into pre-peak baselines. Instead, our experimental setup evaluates the frozen mathematical detectors sequentially across \textbf{16 consecutive quarterly rolling windows} from \texttt{2023Q1} through \texttt{2026Q4} (with \texttt{2026Q4} covering 37 valid days up to November 6, 2026, excluding the partial boundary day November 7, 2026). To anchor unsupervised outputs against human judgment without training on labels, two dedicated human evaluation sets were constructed:
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Event Clustering Ground-Truth Benchmark (1,356 Articles):} Two complete daily publication slices---663 articles on March 10, 2026 and 693 articles on June 15, 2026---were annotated across seven team members with a 272-article ($\sim 20\%$) independent cross-annotated overlap and consolidated into unified gold event clusters.
+    \item \textbf{Trend Precision@$K$ Audit Sample (160 Episodes):} A structured audit sheet combines all \textbf{Top-100 highest-weight Event Trends} with a stratified random sample of \textbf{60 mid/tail trends} (15 per year across 2023, 2024, 2025, and 2026), distributed across five evaluators with 32 dual-annotated overlap episodes ($20\%$) for inter-annotator agreement.
+\end{enumerate}
+
+\subsection{Quantitative Evaluation Measures}
+\label{subsec:eval_metrics}
+\textbf{Because no single metric captures open-world unsupervised stream discovery, we evaluate performance across five complementary extrinsic and intrinsic criteria:}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Extrinsic Clustering Quality ($\text{B}^3$ and Pairwise F1):} On the 1,356-article benchmark, $\text{B}^3$ Precision, Recall, and F1~\cite{amigo2009comparison} measure element-wise cluster homogeneity and completeness, paired with Pairwise Precision, Recall, and F1 over all co-clustered article pairs.
+    \item \textbf{Human Trend Precision@$K$ and Inter-Annotator Agreement:} Precision@$K$ ($K \in \{25, 50, 100\}$) with 95\% Wilson score confidence intervals measures the fraction of top-ranked detected episodes verified by human judges as genuine real-world news trends, paired with Cohen's $\kappa$ on dual-judged episodes.
+    \item \textbf{Unsupervised Cross-Branch Confirmation Rate:} The percentage of Branch-B Event Trends independently corroborated within $\pm 1$ day by an active Branch-A NER/keyphrase burst sharing underlying articles.
+    \item \textbf{Rolling Normalized Trend Yield and Top-100 Perturbation Overlap:} Quarterly trend yield per 1,000 non-routine articles assesses invariance to multi-year corpus expansion, while Top-100 Jaccard and overlap percentages measure ranking stability under threshold perturbations.
+    \item \textbf{Online Causal Lead Time and Intrinsic Shape Validity:} Lead days $t_{\text{peak}} - t_{\text{online}}$ measure whether causal forward alerts trigger on or before peak coverage, while shift-invariant Silhouette Score and Davies--Bouldin Index quantify lifecycle cluster separation.
+\end{itemize}
+
+\subsection{Online Event Clustering Results}
+\label{subsec:res_clustering}
+\textbf{Entity-aware online temporal clustering achieves a consolidated $\text{B}^3\text{ F1}$ of 0.9330 across the 1,356-article human benchmark, accurately isolating specific news incidents without supervision.} Table~\ref{tab:clustering_results} reports both the consolidated full-benchmark scores (1,356 articles) and the macro-averaged slice diagnostics across individual annotator partitions. High $\text{B}^3$ precision and recall ($\sim 0.93$--$0.95$) confirm that the vast majority of singleton and multi-article incidents are cleanly separated. Pairwise F1 reaches \textbf{0.6347} on the consolidated benchmark (with Pairwise Recall exceeding Pairwise Precision), indicating that residual errors stem primarily from mild over-merging of distinct matches within the same sporting tournament (such as separate World Cup group-stage fixtures sharing venue and tournament entities) rather than missed event associations.
+
+\begin{table}[H]
+\centering
+\caption{Extrinsic evaluation of online temporal event clustering on the human-annotated benchmark.}
+\label{tab:clustering_results}
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{L{5.6cm} R{1.6cm} R{1.8cm} R{1.8cm} R{1.8cm}}
+\toprule
+\rowcolor{hustnavy!10}
+\textbf{Evaluation Scope} & \textbf{Articles} & \textbf{$\text{B}^3$ F1} & \textbf{Pairwise F1} & \textbf{Protocol Role} \\
+\midrule
+Consolidated Full Gold Benchmark & 1,356 & \textbf{0.9330} & \textbf{0.6347} & Official frozen configuration score \\
+Preliminary Validated Annotator Slices (Macro) & 968 & 0.9512 & 0.6589 & Within-partition consistency check \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Unsupervised Trend Detection and Cross-Branch Validation Results}
+\label{subsec:res_trends}
+\textbf{Across 47,925 multi-article events and 8,452 eligible terms, our mathematical burst detector isolates 1,080 Event Trend Episodes (988 unique events) and 1,930 Term Burst Episodes, achieving 100.0\% cross-branch confirmation in the Top 50 and 96.0\% in the Top 100.} Figure~\ref{fig:phase5_stability} shows monthly detected trend rates across 2023--2026 alongside cross-branch confirmation tiers, while Figure~\ref{fig:phase5_anatomy} illustrates the burst anatomy of the top two detected episodes. Table~\ref{tab:top10_trends} lists representative high-ranking Event Trends from our catalog. Two empirical findings stand out:
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Cross-year longitudinal recall of recurring societal benchmarks:} Because $\hat{\lambda}_e(t)$ adapts proportionally to daily corpus volume $N(t)$, the annual Ho Chi Minh City Grade 10 Entrance Examination---a major three-day national education event occurring every June---is captured among the top-15 trends in \emph{all four years}: June 2023 ($W_{\text{trend}} = 37.0$, peak 27 articles), June 2024 ($W_{\text{trend}} = 49.0$, peak 32), June 2025 ($W_{\text{trend}} = 48.7$, peak 33), and June 2026 ($W_{\text{trend}} = 69.2$, peak 42).
+    \item \textbf{Near-unanimous agreement between independent paradigms:} Every single one of the Top-50 Event Trends ($100.0\%$) and $96.0\%$ of the Top-100 Event Trends coincide within $\pm 1$ day with an independently detected Branch-A entity or keyphrase burst ($64.81\%$ across all 1,080 episodes), providing strong label-free evidence of detection validity.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig05_trend_density_and_agreement.png}
+\caption{Unsupervised trend detection summary: (A) monthly detected Event Trends and Term Bursts across 2023--2026; (B) unsupervised cross-branch confirmation rate across burst strength tiers ($100.0\%$ on Top 50, $96.0\%$ on Top 100).}
+\label{fig:phase5_stability}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig06_burst_episode_anatomy.png}
+\caption{Burst episode anatomy for top-ranked Event Trends: observed daily article counts (red bars denote confirmed burst days, shaded amber region marks the segmented Trend Episode) contrasted against the strictly causal expected baseline $\hat{\lambda}_e(t)$ (dashed navy curve).}
+\label{fig:phase5_anatomy}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Top representative Event Trend Episodes ranked by Kleinberg burst weight $W_{\text{trend}}$ across 2023--2026.}
+\label{tab:top10_trends}
+\scriptsize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{C{0.7cm} C{1.65cm} Y C{1.0cm} R{0.9cm} R{0.9cm} R{1.05cm} R{1.05cm} C{0.95cm}}
+\toprule
+\rowcolor{hustnavy!10}
+\textbf{Rank} & \textbf{Onset Date} & \textbf{Representative Event Headline (English Summary)} & \textbf{Span} & \textbf{Burst Art.} & \textbf{Peak /Day} & \textbf{Weight $W_{\text{trend}}$} & \textbf{Max $S_{\text{Pois}}$} & \textbf{A$\leftrightarrow$B} \\
+\midrule
+1 & 2026-05-31 & \vn{Thi lớp 10 TP.HCM: Gợi ý giải đề toán} (HCMC Grade 10 Exam 2026) & 3d & 87 & 42 & 69.18 & 41.62 & Yes \\
+2 & 2026-08-16 & \vn{Xuân Son ghi bàn, Việt Nam hạ Malaysia 2-0} (Vietnam vs.\ Malaysia ASEAN Cup) & 4d & 135 & 46 & 52.98 & 10.38 & Yes \\
+3 & 2024-06-04 & \vn{Thi lớp 10 tại TP.HCM: Độ khó môn toán} (HCMC Grade 10 Exam 2024) & 4d & 75 & 32 & 49.02 & 20.28 & Yes \\
+4 & 2025-06-05 & \vn{Thi lớp 10 TP.HCM: Đề chính thức ngữ văn} (HCMC Grade 10 Exam 2025) & 3d & 68 & 33 & 48.72 & 22.55 & Yes \\
+5 & 2025-01-02 & \vn{Tuyển Việt Nam chuẩn bị ẵm ASEAN Cup 2024} (ASEAN Cup 2024 Final) & 5d & 71 & 19 & 45.58 & 10.86 & Yes \\
+6 & 2026-03-29 & \vn{Đội tuyển Việt Nam thắng giòn giã Malaysia} (Asian Cup Qualifier) & 3d & 61 & 39 & 45.58 & 27.93 & Yes \\
+7 & 2026-01-19 & \vn{Đại hội XIV của Đảng khai mạc trọng thể} (14th National Party Congress) & 3d & 67 & 28 & 44.49 & 15.33 & Yes \\
+8 & 2026-05-26 & \vn{Lễ đón Tổng Bí thư Tô Lâm tại Singapore} (State Visit to Singapore) & 5d & 87 & 23 & 43.18 & 8.64 & Yes \\
+9 & 2026-06-18 & \vn{Hà Nội công bố điểm thi và điểm chuẩn lớp 10} (Hanoi Grade 10 Scores) & 3d & 63 & 32 & 41.12 & 18.31 & Yes \\
+15 & 2023-06-05 & \vn{Đề thi lớp 10 môn văn TP.HCM} (HCMC Grade 10 Exam 2023) & 3d & 54 & 27 & 36.99 & 18.76 & Yes \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Lifecycle Archetype Discovery Results}
+\label{subsec:res_lifecycles}
+\textbf{Shift-invariant spectral shape clustering achieves optimal intrinsic cluster validity at $K = 5$ (Silhouette $= 0.3777$, Davies--Bouldin $= 1.8585$), organizing Vietnamese news trends into five distinct temporal lifecycle archetypes.} Evaluating $K \in \{3, 4, 5, 6\}$ shows that shift-invariant Silhouette rises monotonically from $0.3666$ ($K=3$) and $0.3731$ ($K=4$) to its global maximum of \textbf{0.3777} at $K=5$, before dropping sharply to $0.3527$ at $K=6$ (Figure~\ref{fig:phase6_k_select}A). Figure~\ref{fig:phase6_centroids} displays the five spectral centroids and interquartile bands, quantified in Table~\ref{tab:lifecycle_archetypes}:
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Cluster 0 --- Flash Spike ($43.61\%$, $n=471$):} Concentrates $97.5\%$ of squared $L_2$ energy on the single peak day $\tau=0$ with negligible pre-peak buildup or post-peak persistence, representing breaking accidents, sudden rulings, and single-match outcomes.
+    \item \textbf{Cluster 1 --- Shock and Gradual Decay ($24.72\%$, $n=267$):} Ignites abruptly at $\tau=0$ ($62.8\%$ energy) and sustains elevated follow-up reporting across $\tau=+1,+2$ ($36.1\%$ post-peak energy), typical of multi-day examination releases and major disaster responses.
+    \item \textbf{Cluster 2 --- Build-up and Peak ($13.15\%$, $n=142$):} Exhibits substantial anticipatory coverage across $\tau \in [-5, -1]$ ($24.0\%$ pre-peak energy) culminating at $\tau=0$, characteristic of scheduled championship finals, approaching typhoons, and legislative sessions.
+    \item \textbf{Cluster 3 --- Twin-Peak Rebound ($9.81\%$, $n=106$):} Peaks at $\tau=0$, subsides for two days, and rebounds to a pronounced secondary peak at $\tau=+3$ ($52.9\%$ post-peak energy), capturing two-leg sporting ties, diplomatic visits, and follow-up investigative developments.
+    \item \textbf{Cluster 4 --- Sustained / Late Multi-Wave ($8.70\%$, $n=94$):} Maintains persistent coverage after initial onset and resurges one week later across $\tau \in [+6, +8]$ ($54.2\%$ late-tail energy), reflecting week-long international tournaments and protracted crises.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig07_lifecycle_archetype_centroids.png}
+\caption{Spectral shape centroids (solid curves) and 25th--75th percentile envelopes (shaded bands) for the $K = 5$ unsupervised Vietnamese news trend lifecycle archetypes over $\tau \in [-5, +9]$ days around peak.}
+\label{fig:phase6_centroids}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig08_cluster_selection_and_shares.png}
+\caption{Lifecycle cluster validation: (A) intrinsic model selection across $K \in \{3, 4, 5, 6\}$ peaking at $K = 5$; (B) structural share and mean Kleinberg burst weight $W_{\text{trend}}$ of each archetype.}
+\label{fig:phase6_k_select}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Quantitative geometric profile of the five discovered news trend lifecycle archetypes ($n = 1,080$).}
+\label{tab:lifecycle_archetypes}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{C{0.6cm} Y R{1.05cm} R{1.15cm} R{1.35cm} R{1.35cm} R{1.35cm} R{1.2cm}}
+\toprule
+\rowcolor{hustnavy!10}
+\textbf{ID} & \textbf{Lifecycle Archetype} & \textbf{Trends} & \textbf{Share} & \textbf{Pre-Peak Energy} & \textbf{Peak $\tau{=}0$ Energy} & \textbf{Post-Peak Energy} & \textbf{Mean $W_{\text{trend}}$} \\
+\midrule
+C0 & Flash Spike (1-Day Impulse) & 471 & 43.61\% & 0.71\% & \textbf{97.51\%} & 1.78\% & 6.49 \\
+C1 & Shock \& Gradual Decay & 267 & 24.72\% & 1.11\% & 62.81\% & 36.08\% & 8.55 \\
+C2 & Build-up \& Peak (Anticipatory) & 142 & 13.15\% & \textbf{24.02\%} & 66.70\% & 9.27\% & \textbf{9.80} \\
+C3 & Twin-Peak Rebound ($\tau{=}0, +3$) & 106 & 9.81\% & 6.90\% & 40.23\% & 52.87\% & 9.69 \\
+C4 & Sustained / Late Multi-Wave & 94 & 8.70\% & 1.53\% & 33.58\% & \textbf{64.89\%} & 7.86 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Rolling-Origin Stability, Sensitivity, Online Timeliness, and Error Analysis}
+\label{subsec:res_stability}
+\textbf{Sixteen-quarter rolling-origin validation confirms that normalized trend yield stabilizes tightly at 3.22--3.45 trends per 1,000 articles once three-outlet coverage saturates, Top-100 rankings preserve 87\%--100\% overlap under parameter perturbations, and causal online alerts trigger on or before the peak day in 100.0\% of episodes.}
+\begin{itemize}[leftmargin=1.4em,itemsep=2.5pt,topsep=2pt]
+    \item \textbf{Quarterly Rolling-Origin Invariance (Figure~\ref{fig:phase7_rolling}A):} From \texttt{2025Q3} through \texttt{2026Q3}---a five-quarter span during which mean daily non-routine volume more than doubles from 311.3 to 654.6 articles/day---normalized trend yield remains remarkably stationary at \textbf{3.25, 3.22, 3.26, 3.30, and 3.45 trends per 1,000 articles}. Lower yields in 2023--2024 ($0.80$--$2.16$ per 1,000 articles) reflect structural sparsity in the historical archive where \vn{Tuổi Trẻ} averaged only 28--46 articles/day, reducing the probability that mid-sized stories satisfied the two-outlet cross-source filter.
+    \item \textbf{Hyperparameter Perturbation Robustness (Figure~\ref{fig:phase7_rolling}B \& Table~\ref{tab:sensitivity_audit}):} Varying the lift threshold $k \in [2.0, 3.0]$ or minimum daily share $p_{\min} \in [0.60\%, 0.90\%]$ preserves \textbf{98\%--100\%} of the Top-100 catalog. Even relaxing $\alpha$ fivefold ($5\times 10^{-3}$) or tightening it tenfold ($10^{-4}$) retains \textbf{91.0\%} and \textbf{87.0\%} Top-100 overlap, demonstrating that the top trends are intrinsic data structures rather than fragile tuning artifacts.
+    \item \textbf{Online Causal Timeliness and Cross-Branch Archetype Coherence (Figure~\ref{fig:phase7_latency}):} Comparing the strictly causal forward Kleinberg filter ($\le t$) against retrospective episode peaks reveals that \textbf{100.0\%} of all 1,080 episodes trigger on or before their peak day: \textbf{9.44\%} (102 episodes, predominantly \emph{Build-up \& Peak} events) trigger 1--4 days \emph{ahead} of the peak as early warnings, while \textbf{90.56\%} trigger immediately on peak day with zero post-peak lag. Multi-day archetypes (\emph{Twin-Peak Rebound} at $77.4\%$ and \emph{Sustained Multi-Wave} at $73.4\%$) achieve substantially higher Branch-A entity confirmation than transient single-day \emph{Flash Spikes} ($55.8\%$).
+    \item \textbf{Error Analysis and Human Precision@$K$ Audit Protocol:} Inspecting the $4.0\%$ of Top-100 Event Trends without Branch-A confirmation reveals benign stop-entity suppression rather than false clusters: for example, major urban flooding in Ho Chi Minh City (\texttt{2026-09-30}, 25 articles) and the Ho Chi Minh City Party Congress (\texttt{2025-10-14}) have their primary geographic entity (\vn{TP.HCM}) intentionally excluded by Branch A's $>1\%$ background stop-list, showcasing why document-pivot Branch B is indispensable. Conversely, unconfirmed Branch-A bursts occur when broad entities (such as \emph{World Cup}) span dozens of minor single-article human-interest stories. The 160-episode human Precision@$K$ audit sheet (Table~\ref{tab:sensitivity_audit}) is frozen and deployed across five evaluators to report final human Precision@25, Precision@50, Precision@100, and Cohen's $\kappa$ without post-hoc threshold retuning.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig09_rolling_origin_and_sensitivity.png}
+\caption{Time-order stability validation: (A) 16-quarter rolling-origin trajectory (\texttt{2023Q1}--\texttt{2026Q4}) showing raw quarterly counts alongside stationary normalized yield (trends per 1,000 articles); (B) Top-100 ranking overlap across seven hyperparameter perturbations.}
+\label{fig:phase7_rolling}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig10_online_timeliness_and_archetypes.png}
+\caption{Operational timeliness and cross-branch breakdown: (A) lead-time distribution of the strictly causal online Kleinberg filter relative to peak day ($100.0\%$ detected $\le$ peak day); (B) Branch-A entity/keyphrase confirmation rate across the five lifecycle archetypes.}
+\label{fig:phase7_latency}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Summary of hyperparameter sensitivity and human verification benchmarks.}
+\label{tab:sensitivity_audit}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{L{5.3cm} R{2.3cm} R{2.4cm} Y}
+\toprule
+\rowcolor{hustnavy!10}
+\textbf{Validation Dimension / Perturbation} & \textbf{Detected Events} & \textbf{Top-100 Overlap} & \textbf{Empirical Interpretation} \\
+\midrule
+Canonical ($\alpha{=}10^{-3},\, k{=}2.5,\, p_{\min}{=}0.75\%$) & 988 & 100.0\% (Jaccard 1.00) & Reference frozen mathematical specification \\
+Relaxed / Strict Lift ($k \in \{2.0, 3.0\}$) & 988 / 988 & 100.0\% / 98.0\% & Invariant to moderate amplitude threshold shifts \\
+Relaxed / Strict Share ($p_{\min} \in \{0.60\%, 0.90\%\}$) & 988 / 984 & 100.0\% / 100.0\% & Completely invariant in Top-100 catalog \\
+Relaxed / Strict Surprise ($\alpha \in \{5{\times}10^{-3}, 10^{-4}\}$) & 1,448 / 609 & 91.0\% / 87.0\% & Adjusts tail sensitivity while preserving core head \\
+\midrule
+Human Event Clustering Audit (7 Annotators) & 1,356 articles & $\text{B}^3\text{ F1} = 0.9330$ & Consolidated gold partition across 2 test dates \\
+Human Trend Precision@$K$ Audit (5 Annotators) & 160 episodes & Top-100 + 60 strat. & Frozen evaluation sheet (32 dual-judged for $\kappa$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==============================================================================
+% SECTION 7: CONCLUSION AND TAKE-HOME MESSAGES
+% ==============================================================================
+\section{Conclusion and Take-Home Messages}
+
+\begin{overviewbox}[Section 7 Overview: Synthesis of Scientific Findings and Future Directions]
+This concluding section distills the overarching insights from our multi-year Vietnamese news analysis into four actionable take-home messages (Section~\ref{subsec:take_home}) and outlines methodological limitations alongside concrete directions for future research (Section~\ref{subsec:limitations}).
+\end{overviewbox}
+
+\subsection{Core Take-Home Messages}
+\label{subsec:take_home}
+\textbf{Rigorous unsupervised trend discovery in real-world news streams succeeds only when data hygiene, canonical regular time-series construction, and drift-adaptive statistical baselines are co-designed as a unified system.}
+
+\begin{takehomebox}[Four Scientific Take-Home Messages from 463,995 Vietnamese News Articles]
+\begin{enumerate}[leftmargin=1.4em,itemsep=3pt,topsep=2pt]
+    \item \textbf{A news trend is a statistical state transition relative to a causal baseline, not a fixed article count:} Normalizing daily counts against a strictly causal Empirical Bayes baseline $\hat{\lambda}_e(t) = N(t)\cdot\hat{p}_e(t)$ neutralizes a $3.22\times$ multi-year corpus expansion, stabilizing normalized yield at $3.22$--$3.45$ trends per 1,000 articles and reliably capturing recurring societal benchmarks across all four years (2023--2026).
+    \item \textbf{Regular time-series hygiene prevents silent statistical corruption:} Explicitly reindexing sparse event records onto continuous daily grids ($86.39\%$ zero-filled), separating crawler outages ($M(t)=0 \Rightarrow \text{NaN}$) from genuine quiet days ($0$), and filtering 16,769 periodic bulletins are prerequisites for trustworthy burst detection.
+    \item \textbf{Dual-branch unsupervised tracking enables high-confidence verification without labels:} Pairing document-pivot online semantic clustering ($\text{B}^3\text{ F1} = 0.9330$) with an independent feature-pivot entity/keyphrase stream achieves $100.0\%$ Top-50 and $96.0\%$ Top-100 cross-branch confirmation while exposing complementary failure modes.
+    \item \textbf{Vietnamese online news trends follow five universal temporal lifecycle shapes:} Over two-thirds ($68.3\%$) of news trends ignite abruptly as reactive \emph{Flash Spikes} ($43.6\%$) or \emph{Shock \& Gradual Decay} ($24.7\%$) episodes, whereas the remaining $31.7\%$ exhibit structured \emph{Anticipatory Build-up} ($13.2\%$), \emph{Twin-Peak Rebound} ($9.8\%$), or \emph{Sustained Multi-Wave} ($8.7\%$) dynamics.
+\end{enumerate}
+\end{takehomebox}
+
+\subsection{Limitations and Future Directions}
+\label{subsec:limitations}
+\textbf{While our framework eliminates supervised labeling bias and multi-year volume drift, three open-world constraints motivate future extensions.} First, in unlabeled multi-year streams of 463,995 articles, human Precision@$K$ auditing rigorously quantifies positive predictive validity among detected trends, whereas true global recall of every subtle societal trend remains fundamentally unobservable without exhaustive corpus annotation. Second, capping active event duration at 14 days prevents runaway topic chaining but occasionally splits month-long international tournaments into sequential sub-episodes; replacing hard age caps with adaptive entity-conflict penalties and hierarchical meta-event linking will better preserve multi-week narratives. Third, extending our discrete daily Poisson--Kleinberg framework to continuous-time multivariate Hawkes self-exciting point processes across outlets promises finer sub-day lead--lag attribution among competing Vietnamese newsrooms.
+
+% ==============================================================================
+% LIST OF CONTRIBUTIONS (MANDATORY 9-MEMBER TRANSPARENCY TABLE)
+% ==============================================================================
+\newpage
+\section*{List of Contributions}
+\addcontentsline{toc}{section}{List of Contributions}
+
+\textbf{All nine members of Group 02 contributed actively across data engineering, manual benchmark annotation, unsupervised modeling, statistical evaluation, and report preparation.} Table~\ref{tab:contributions} documents the transparent division of responsibilities across our nine-member team.
+
+\begin{table}[H]
+\centering
+\caption{Transparent breakdown of individual contributions across all 9 members of Group 02.}
+\label{tab:contributions}
+\small
+\renewcommand{\arraystretch}{1.32}
+\begin{tabularx}{\textwidth}{C{0.7cm} L{3.6cm} C{2.4cm} Y C{1.5cm}}
+\toprule
+\rowcolor{hustnavy!10}
+\textbf{No.} & \textbf{Full Name} & \textbf{Student ID} & \textbf{Assigned Tasks \& Concrete Deliverables} & \textbf{Share} \\
+\midrule
+1 & \vn{[Họ và Tên TV 01]} & \texttt{[202XXXXX]} & Project coordination, system architecture design, mathematical trend formulation, final report synthesis \& quality review. & 11.2\% \\
+2 & \vn{[Họ và Tên TV 02]} & \texttt{[202XXXXX]} & Longitudinal data collection (2026 backfill \& continuous RSS/sitemap crawling for \vn{Tuổi Trẻ} and \vn{Thanh Niên}), 5W1H documentation. & 11.1\% \\
+3 & \vn{[Họ và Tên TV 03]} & \texttt{[202XXXXX]} & \vn{VietnamNet} crawler operation, historical \emph{VietOnlineNews} integration, URL/timestamp standardization, and deduplication. & 11.1\% \\
+4 & \vn{[Họ và Tên TV 04]} & \texttt{[202XXXXX]} & Raw data pathology audit, extended five-category periodic bulletin filtering, and daily coverage integrity masking. & 11.1\% \\
+5 & \vn{[Họ và Tên TV 05]} & \texttt{[202XXXXX]} & Online temporal event clustering (Bi-Encoder + NER representation, candidate windowing), human clustering annotation \& consolidation. & 11.1\% \\
+6 & \vn{[Họ và Tên TV 06]} & \texttt{[202XXXXX]} & Branch-A named-entity and TF-IDF keyphrase stream extraction, vocabulary filtering, and $\text{B}^3$ / Pairwise F1 extrinsic evaluation. & 11.1\% \\
+7 & \vn{[Họ và Tên TV 07]} & \texttt{[202XXXXX]} & Canonical three-level regular time-series construction, zero-fill \& outage masking, and causal Empirical Bayes baseline verification. & 11.1\% \\
+8 & \vn{[Họ và Tên TV 08]} & \texttt{[202XXXXX]} & Unsupervised burst detection (Poisson surprise, Kleinberg automaton, MAD Z-score), episode segmentation, and cross-branch linking. & 11.1\% \\
+9 & \vn{[Họ và Tên TV 09]} & \texttt{[202XXXXX]} & Spectral lifecycle shape clustering (K-SC / $k$-Shape), 16-quarter rolling-origin validation, Precision@$K$ audit \& interactive dashboard. & 11.1\% \\
+\midrule
+\rowcolor{hustlight}
+\multicolumn{3}{l}{\textbf{Total Group Contribution}} & \textbf{All 9 members participated in manual benchmark annotation and final manuscript review.} & \textbf{100.0\%} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==============================================================================
+% REFERENCES (SELF-CONTAINED FOR SINGLE-PASS OVERLEAF COMPILATION)
+% ==============================================================================
+\begin{thebibliography}{99}
+
+\bibitem{kleinberg2003bursty}
+J.~Kleinberg, ``Bursty and hierarchical structure in streams,'' \emph{Data Mining and Knowledge Discovery}, vol.~7, no.~4, pp.~373--397, 2003. \href{https://doi.org/10.1023/A:1024940629314}{doi:10.1023/A:1024940629314}.
+
+\bibitem{fung2005parameter}
+G.~P.~C. Fung, J.~X. Yu, P.~S. Yu, and H.~Lu, ``Parameter free bursty events detection in text streams,'' in \emph{Proceedings of the 31st International Conference on Very Large Data Bases (VLDB)}, Trondheim, Norway, 2005, pp.~181--192.
+
+\bibitem{neill2009expectation}
+D.~B. Neill, ``Expectation-based scan statistics for monitoring spatial time series data,'' \emph{International Journal of Forecasting}, vol.~25, no.~3, pp.~498--517, 2009. \href{https://doi.org/10.1016/j.ijforecast.2008.12.002}{doi:10.1016/j.ijforecast.2008.12.002}.
+
+\bibitem{leys2013detecting}
+C.~Leys, C.~Ley, O.~Klein, P.~Bernard, and L.~Licata, ``Detecting outliers: Do not use standard deviation around the mean, use absolute deviation around the median,'' \emph{Journal of Experimental Social Psychology}, vol.~49, no.~4, pp.~764--766, 2013. \href{https://doi.org/10.1016/j.jesp.2013.03.013}{doi:10.1016/j.jesp.2013.03.013}.
+
+\bibitem{saravanakumar2021event}
+K.~K. Saravanakumar, M.~Ballesteros, M.~K. Chandrasekaran, and K.~McKeown, ``Event-driven news stream clustering using entity-aware contextual embeddings,'' in \emph{Proceedings of the 16th Conference of the European Chapter of the Association for Computational Linguistics (EACL)}, 2021, pp.~2330--2340. \href{https://doi.org/10.18653/v1/2021.eacl-main.198}{doi:10.18653/v1/2021.eacl-main.198}.
+
+\bibitem{miranda2018multilingual}
+S.~Miranda, A.~Znoti\c{n}\v{s}, S.~B. Cohen, and G.~Barzdins, ``Multilingual clustering of streaming news,'' in \emph{Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2018, pp.~4535--4544. \href{https://doi.org/10.18653/v1/D18-1483}{doi:10.18653/v1/D18-1483}.
+
+\bibitem{amigo2009comparison}
+E.~Amig\'{o}, J.~Gonzalo, J.~Artiles, and F.~Verdejo, ``A comparison of extrinsic clustering evaluation metrics based on formal constraints,'' \emph{Information Retrieval}, vol.~12, no.~4, pp.~461--486, 2009. \href{https://doi.org/10.1007/s10791-008-9066-8}{doi:10.1007/s10791-008-9066-8}.
+
+\bibitem{yang2011patterns}
+J.~Yang and J.~Leskovec, ``Patterns of temporal variation in online media,'' in \emph{Proceedings of the Fourth ACM International Conference on Web Search and Data Mining (WSDM)}, Hong Kong, 2011, pp.~177--186. \href{https://doi.org/10.1145/1935826.1935863}{doi:10.1145/1935826.1935863}.
+
+\bibitem{paparrizos2015kshape}
+J.~Paparrizos and L.~Gravano, ``k-Shape: Efficient and accurate clustering of time series,'' in \emph{Proceedings of the 2015 ACM SIGMOD International Conference on Management of Data}, Melbourne, Australia, 2015, pp.~1855--1870. \href{https://doi.org/10.1145/2723372.2737793}{doi:10.1145/2723372.2737793}.
+
+\bibitem{allan1998topic}
+J.~Allan, J.~Carbonell, G.~Doddington, J.~Yamron, and Y.~Yang, ``Topic detection and tracking pilot study: Final report,'' in \emph{Proceedings of the DARPA Broadcast News Transcription and Understanding Workshop}, 1998, pp.~194--218.
+
+\bibitem{vietonlinenews2025}
+VLUS06, ``VietOnlineNews: A large-scale multi-source Vietnamese online news corpus,'' Hugging Face Datasets, 2025. Available: \url{https://huggingface.co/datasets/VLUS06/VietOnlineNews}.
+
+\bibitem{bkai2023biencoder}
+BKAI Foundation Models, ``Vietnamese Bi-Encoder for dense semantic retrieval and text representation,'' Hugging Face Hub, 2023. Available: \url{https://huggingface.co/bkai-foundation-models/vietnamese-bi-encoder}.
+
+\end{thebibliography}
+
+\end{document}
