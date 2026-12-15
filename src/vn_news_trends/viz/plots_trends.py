@@ -16,7 +16,7 @@ def plot_phase5_stability_and_agreement(
     catalog: pd.DataFrame,
     out_dir: Path,
 ) -> Path:
-    """Fig 1 (Phase 5): Cross-Year Trend Rate Stability (2023-2026) & Cross-Branch Confirmation."""
+    """Fig 1 (Phase 5): Detected trend rates by year and cross-branch confirmation."""
     apply_pub_style()
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_path = out_dir / "fig1_phase5_trend_stability_and_agreement.png"
@@ -95,7 +95,7 @@ def plot_phase5_stability_and_agreement(
         ax2.set_title("B. Unsupervised Cross-Branch Agreement (Event <-> Entity/Term)")
 
     fig.suptitle(
-        "Phase 5 Unsupervised Trend Detection: Temporal Stability & Cross-Branch Validation",
+        "Phase 5 Unsupervised Trend Detection: Trend Yield & Cross-Branch Agreement",
         fontsize=13.5,
         fontweight="bold",
         y=1.02,
@@ -117,12 +117,12 @@ def plot_phase5_burst_anatomy(
     fig_path = out_dir / "fig2_phase5_top_trend_burst_anatomy.png"
 
     ev_cat = catalog[catalog["branch"] == "event"].reset_index(drop=True)
-    # Pick 2 distinct events among top trends (e.g., rank 1 and rank 4 with different years/topics)
-    seen_eids: List[str] = []
+    # Pick the strongest episode from each of the first two distinct events.
+    seen_eids = set()
     chosen_rows = []
     for _, row in ev_cat.iterrows():
         if row["object_id"] not in seen_eids:
-            seen_eids.append(row["object_id"])
+            seen_eids.add(row["object_id"])
             chosen_rows.append(row)
         if len(chosen_rows) == 2:
             break
@@ -132,23 +132,24 @@ def plot_phase5_burst_anatomy(
         eid = row["object_id"]
         sub = bursts_event_df[bursts_event_df["event_id"] == eid].sort_values("date").reset_index(drop=True)
         x = np.arange(len(sub))
-        y = np.nan_to_num(sub["article_count"].to_numpy(), nan=0.0)
+        y = sub["article_count"].to_numpy()
         lam = sub["expected_baseline"].to_numpy()
         is_b = sub["is_burst_day"].to_numpy(dtype=bool)
 
-        # Shade Kleinberg/Confirmed burst interval
-        b_idx = np.flatnonzero(is_b)
-        if len(b_idx) > 0:
+        dates = pd.to_datetime(sub["date"])
+        in_episode = dates.between(pd.Timestamp(row["onset_date"]), pd.Timestamp(row["end_date"]))
+        episode_indices = np.flatnonzero(in_episode)
+        if len(episode_indices) > 0:
             ax.axvspan(
-                b_idx[0] - 0.45,
-                b_idx[-1] + 0.45,
+                episode_indices[0] - 0.45,
+                episode_indices[-1] + 0.45,
                 color=PALETTE["amber"],
                 alpha=0.23,
                 label=f"Detected Trend Episode ({row['onset_date']} → {row['end_date']})",
             )
 
-        bar_colors = [PALETTE["red"] if flag else PALETTE["sky"] for flag in is_b]
-        ax.bar(x, y, color=bar_colors, alpha=0.88, label="Daily Articles (Red = Burst Day)")
+        bar_colors = [PALETTE["red"] if flag else PALETTE["sky"] for flag in is_b & in_episode]
+        ax.bar(x, y, color=bar_colors, alpha=0.88, label="Daily Articles (Orange = Burst in Selected Episode)")
         ax.plot(x, lam, color=PALETTE["navy"], linewidth=2.2, linestyle="--", label="Causal Baseline λ̂_e(t)")
 
         short_name = str(row["name"])[:54] + ("..." if len(str(row["name"])) > 54 else "")

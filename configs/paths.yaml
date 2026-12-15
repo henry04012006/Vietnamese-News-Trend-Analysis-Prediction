@@ -23,6 +23,11 @@ data:
   term_vocab: data/interim/term_vocab.parquet
   branch_a_summary: data/interim/phase3_branch_a_summary.json
 
+  # Phase 3 consolidated human labels and evaluation
+  phase3_gold_labels: data/annotations/event_clustering_1356/gold_labels.csv
+  phase3_annotation_validation: data/annotations/event_clustering_1356/validation_report.json
+  phase3_clustering_evaluation: data/interim/phase3_branch_b_audit.json
+
   # Phase 4 outputs (Canonical Time Series)
   corpus_daily_ts: data/processed/timeseries/corpus_daily_ts.parquet
   term_entity_daily_ts: data/processed/timeseries/term_entity_daily_ts.parquet

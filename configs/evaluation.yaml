@@ -3,6 +3,7 @@ human_precision:
   top_k_values: [25, 50, 100]
   stratified_per_year: 15
   random_state: 42
+  annotators: [P7-A, P7-B, P7-C, P7-D, P7-E]
 
 cross_branch:
   time_tolerance_days: 1  # Match Branch B event burst with Branch A term burst within +/- 1 day

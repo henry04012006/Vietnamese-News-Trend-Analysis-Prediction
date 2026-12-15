@@ -18,7 +18,7 @@ def plot_phase4_corpus_and_scale(
     event_stats: Dict,
     out_dir: Path,
 ) -> Path:
-    """Fig 1: Corpus drift vs. cold-start prior stability & event size power-law."""
+    """Fig 1: Corpus volume and the observed distribution of event sizes."""
     apply_pub_style()
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_path = out_dir / "fig1_phase4_corpus_and_event_scale.png"
@@ -52,7 +52,7 @@ def plot_phase4_corpus_and_scale(
     ax.set_xlabel("Calendar Date")
     ax.legend(loc="upper left", fontsize=8.8)
 
-    # Panel B: Power-law distribution of event sizes (log-log)
+    # Panel B: Observed event sizes on logarithmic axes.
     ax2 = axes[1]
     sizes = df_events_meta["n_articles"].value_counts().sort_index()
     ax2.loglog(
@@ -72,7 +72,7 @@ def plot_phase4_corpus_and_scale(
         linewidth=1.6,
         label=f"Panel Cutoff >= 2 Articles ({event_stats['eligible_multi_article_events']:,} events)",
     )
-    ax2.set_title("B. Power-Law Event Scale Distribution (85% Singletons Excluded)")
+    ax2.set_title("B. Observed Event Size Distribution (Including Singletons)")
     ax2.set_xlabel("Total Articles per Event (log scale)")
     ax2.set_ylabel("Number of Events (log scale)")
     ax2.legend(loc="upper right", fontsize=8.8)

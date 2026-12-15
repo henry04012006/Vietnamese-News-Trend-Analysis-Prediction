@@ -1,0 +1,8 @@
+setting,detected_trending_events,top100_overlap_pct,top100_jaccard
+"Canonical (α=1e-3, k=2.5, share≥0.75%)",987,100.0,1.0
+Relaxed α=5e-3,1448,91.0,0.8349
+Strict α=1e-4,609,87.0,0.7699
+Relaxed Lift k=2.0,987,100.0,1.0
+Strict Lift k=3.0,987,98.0,0.9608
+Relaxed Share≥0.60%,987,100.0,1.0
+Strict Share≥0.90%,983,100.0,1.0

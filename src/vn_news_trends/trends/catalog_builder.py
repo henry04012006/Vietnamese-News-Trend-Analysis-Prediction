@@ -153,7 +153,10 @@ def detect_event_branch_trends(
                 surprise_score=surprise_all[s:e],
                 robust_z=rz,
                 kleinberg_delta=delta,
-                kleinberg_online=onl,
+                kleinberg_online=evaluate_burst_day_criteria(
+                    y_seg, vs_seg, lift_all[s:e], surprise_all[s:e],
+                    onl, cum_src_all[s:e], v_seg, params,
+                ).astype(np.int8),
                 is_burst_day=b_seg,
                 sources_arr=cum_src_all[s:e],
                 valid_mask=v_seg,
@@ -248,7 +251,9 @@ def detect_term_branch_trends(
             surprise_score=Surprise[r],
             robust_z=RobZ[r],
             kleinberg_delta=Delta[r],
-            kleinberg_online=Onl[r],
+            kleinberg_online=evaluate_burst_day_criteria(
+                Y[r], VS[r], Lift[r], Surprise[r], Onl[r], S[r], valid_1d, params,
+            ).astype(np.int8),
             is_burst_day=IsBurst[r],
             sources_arr=S[r],
             valid_mask=valid_1d,

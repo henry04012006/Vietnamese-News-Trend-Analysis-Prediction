@@ -65,8 +65,8 @@ def segment_burst_episodes_1d(
         src_sl = np.where(v_sl, np.nan_to_num(sources_arr[sl], nan=0.0), 0.0)
 
         # Online causal detection onset within [s_idx, e_idx]
-        online_hits = np.flatnonzero(kleinberg_online[sl] == 1)
-        online_onset = str(dates[s_idx + int(online_hits[0])]) if len(online_hits) > 0 else str(dates[peak_idx])
+        online_hits = np.flatnonzero(v_sl & (kleinberg_online[sl] == 1))
+        online_onset = str(dates[s_idx + int(online_hits[0])]) if len(online_hits) > 0 else None
 
         burst_weight = float(np.maximum(delta_sl, 0.0).sum())
         max_z = float(np.max(z_sl)) if np.any(v_sl) else 0.0

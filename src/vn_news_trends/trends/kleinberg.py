@@ -64,8 +64,14 @@ def kleinberg_2state_1d(
     # Initial state prior: start in q_0 (entering q_1 at t=0 pays tau_up)
     cost0 = 0.0
     cost1 = tau_up
+    online_c0, online_c1 = 0.0, np.inf
+    valid_seen = 0
 
     for t in range(L):
+        if not v[t]:
+            backptr[t] = [0, 1]
+            online_state[t] = int(online_c1 < online_c0)
+            continue
         d_t = delta[t]
         # Transition into q_0: min(cost0 + 0, cost1 + 0) + 0
         if cost0 <= cost1:
@@ -86,7 +92,13 @@ def kleinberg_2state_1d(
 
         cost0, cost1 = next_c0, next_c1
         # Strictly causal online state at time t (uses only observations 0..t)
-        online_state[t] = 1 if cost1 < cost0 else 0
+        valid_seen += 1
+        online_tau = float(gamma) * np.log(max(valid_seen, 2))
+        online_c0, online_c1 = (
+            min(online_c0, online_c1),
+            min(online_c0 + online_tau, online_c1) - d_t,
+        )
+        online_state[t] = int(online_c1 < online_c0)
 
     # Viterbi backtrack
     viterbi_state = np.zeros(L, dtype=np.int8)
@@ -132,8 +144,16 @@ def kleinberg_2state_2d(
 
     cost0 = np.zeros(M, dtype=np.float64)
     cost1 = np.full(M, tau_up, dtype=np.float64)
+    online_c0 = np.zeros(M, dtype=np.float64)
+    online_c1 = np.full(M, np.inf, dtype=np.float64)
+    valid_seen = 0
 
     for t in range(T):
+        if not v[t]:
+            backptr0[:, t] = 0
+            backptr1[:, t] = 1
+            online_state[:, t] = (online_c1 < online_c0).astype(np.int8)
+            continue
         d_t = Delta[:, t]
         from1_for_0 = cost1 < cost0
         next_c0 = np.where(from1_for_0, cost1, cost0)
@@ -145,7 +165,13 @@ def kleinberg_2state_2d(
         backptr1[:, t] = from1_for_1.astype(np.int8)
 
         cost0, cost1 = next_c0, next_c1
-        online_state[:, t] = (cost1 < cost0).astype(np.int8)
+        valid_seen += 1
+        online_tau = float(gamma) * np.log(max(valid_seen, 2))
+        online_c0, online_c1 = (
+            np.minimum(online_c0, online_c1),
+            np.minimum(online_c0 + online_tau, online_c1) - d_t,
+        )
+        online_state[:, t] = (online_c1 < online_c0).astype(np.int8)
 
     viterbi_state = np.zeros((M, T), dtype=np.int8)
     curr = (cost1 < cost0).astype(np.int8)

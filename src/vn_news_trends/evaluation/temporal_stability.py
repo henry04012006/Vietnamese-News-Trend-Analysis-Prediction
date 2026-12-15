@@ -1,12 +1,4 @@
-"""Phase 7: Quarterly Rolling-Origin Stability, Parameter Sensitivity & Online Latency.
-
-Evaluates the unsupervised burst detector strictly in time-order without random K-Fold:
-  1. 16-Quarter Rolling-Origin Trajectory (2023-Q1 .. 2026-Q4) with normalized trend yield
-     (detected trends per 1,000 non-routine articles).
-  2. Parameter Sensitivity Analysis across perturbations of (alpha, min_lift_ratio,
-     min_daily_volume_share) measuring Top-100 Jaccard overlap & count stability.
-  3. Online Causal Detection Latency (`online_onset_date` vs `peak_date` and `onset_date`).
-"""
+"""Describe quarterly trend yield, threshold sensitivity, and detection timing."""
 
 from __future__ import annotations
 
@@ -28,7 +20,9 @@ def evaluate_quarterly_rolling_stability(
     df_corpus: pd.DataFrame,
     df_catalog: pd.DataFrame,
 ) -> List[Dict[str, Any]]:
-    """Compute quarterly rolling-origin trend counts and volume-normalized trend yield."""
+    """Summarize the retrospective trend catalog by quarter of episode onset."""
+    observed_dates = pd.to_datetime(df_corpus["date"])
+    first_observed, last_observed = observed_dates.min(), observed_dates.max()
     corp = df_corpus[df_corpus["is_valid_corpus_day"]].copy()
     dt_c = pd.to_datetime(corp["date"])
     corp["quarter"] = dt_c.dt.to_period("Q").astype(str)
@@ -70,6 +64,10 @@ def evaluate_quarterly_rolling_stability(
     merged["trends_per_1k_articles"] = (
         merged["event_trends"] / np.maximum(merged["non_routine_articles"], 1) * 1000.0
     ).round(3)
+    periods = pd.PeriodIndex(merged["quarter"], freq="Q")
+    merged["partial_quarter"] = (periods.start_time < first_observed) | (
+        periods.end_time.normalize() > last_observed
+    )
 
     return merged.to_dict(orient="records")
 
@@ -101,17 +99,19 @@ def evaluate_online_detection_latency(
 
     return {
         "n_event_trends": int(len(ev)),
+        "online_detected_trends": int(online_dt.notna().sum()),
+        "online_not_detected_trends": int(online_dt.isna().sum()),
         "detected_strictly_before_peak_pct": round(float((lead_before_peak > 0).mean() * 100.0), 2),
         "detected_at_peak_day_pct": round(float((lead_before_peak == 0).mean() * 100.0), 2),
         "detected_on_or_before_peak_pct": round(float((lead_before_peak >= 0).mean() * 100.0), 2),
         "zero_lag_vs_retrospective_viterbi_pct": round(
             float((online_vs_viterbi_lag <= 0).mean() * 100.0), 2
         ),
-        "mean_lead_days_before_peak": round(float(lead_before_peak.mean()), 3),
-        "mean_delay_from_event_first_seen_days": round(float(delay_from_birth.mean()), 3),
+        "mean_lead_days_before_peak": round(float(np.nanmean(lead_before_peak)), 3) if online_dt.notna().any() else None,
+        "mean_delay_from_event_first_seen_days": round(float(np.nanmean(delay_from_birth)), 3) if online_dt.notna().any() else None,
         "lead_days_distribution": {
             str(k): int(v)
-            for k, v in pd.Series(lead_before_peak).value_counts().sort_index().items()
+            for k, v in pd.Series(lead_before_peak).dropna().astype(int).value_counts().sort_index().items()
         },
     }
 
@@ -159,7 +159,7 @@ def evaluate_parameter_sensitivity(
         results.append({
             "setting": label,
             "detected_trending_events": cnt,
-            "top100_overlap_pct": round(float(inter / 100.0 * 100.0), 1),
+            "top100_overlap_pct": round(float(inter / max(1, len(base_top100)) * 100.0), 1),
             "top100_jaccard": round(float(inter / union), 4),
         })
     return results
@@ -176,18 +176,22 @@ def plot_phase7_evaluation_figures(
     apply_pub_style()
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Figure 1: 16-Quarter Rolling-Origin Stability & Parameter Sensitivity
+    # Figure 1: Quarterly trend yield and threshold sensitivity.
     fig1_path = out_dir / "fig1_phase7_quarterly_rolling_and_sensitivity.png"
     fig, axes = plt.subplots(1, 2, figsize=(15.0, 5.4), gridspec_kw={"width_ratios": [1.22, 1.0]})
 
     ax = axes[0]
     q_df = pd.DataFrame(quarterly_rows)
     x = np.arange(len(q_df))
-    bars = ax.bar(x, q_df["event_trends"], color=PALETTE["sky"], alpha=0.88, width=0.62, label="Detected Event Trends / Quarter")
+    ax.bar(x, q_df["event_trends"], color=PALETTE["sky"], alpha=0.88, width=0.62, label="Detected Event Trends / Quarter")
     ax.set_xticks(x)
-    ax.set_xticklabels(q_df["quarter"], rotation=38, ha="right", fontsize=8.5)
+    partial = q_df["partial_quarter"]
+    quarters = q_df["quarter"].where(~partial, q_df["quarter"] + "*")
+    ax.set_xticklabels(quarters, rotation=38, ha="right", fontsize=8.5)
+    if partial.any():
+        ax.set_xlabel("* Data covers part of the quarter only")
     ax.set_ylabel("Event Trends per Quarter", color=PALETTE["blue"])
-    ax.set_title("A. 16-Quarter Rolling-Origin Evaluation (2023Q1–2026Q4)")
+    ax.set_title("A. Retrospective Trend Yield by Quarter")
 
     ax_r = ax.twinx()
     ax_r.plot(
@@ -217,7 +221,7 @@ def plot_phase7_evaluation_figures(
     ax2.set_yticklabels(s_df["setting"], fontsize=8.8)
     ax2.invert_yaxis()
     ax2.set_xlim(0, 122)
-    ax2.set_xlabel("Top-100 Ranking Overlap with Canonical Setting (%)")
+    ax2.set_xlabel("Top-100 Event Set Overlap with Baseline (%)\nn = distinct events with a burst")
     ax2.set_title("B. Hyperparameter Sensitivity Analysis (Top-100 Stability)")
     for bar, row in zip(b2, s_df.itertuples(index=False)):
         ax2.text(
@@ -231,7 +235,7 @@ def plot_phase7_evaluation_figures(
         )
 
     fig.suptitle(
-        "Phase 7 Time-Order Validation: Quarterly Rolling-Origin Trajectory & Parameter Robustness",
+        "Phase 7 Retrospective Evaluation: Trend Yield & Threshold Sensitivity",
         fontsize=13.5,
         fontweight="bold",
         y=1.02,
@@ -248,7 +252,8 @@ def plot_phase7_evaluation_figures(
     dist = latency_stats.get("lead_days_distribution", {})
     ks = sorted(int(k) for k in dist.keys())
     vals = [dist[str(k)] for k in ks]
-    tot = max(1, sum(vals))
+    n_trends = latency_stats.get("n_event_trends", sum(vals))
+    tot = max(1, n_trends)
     pcts = [v / tot * 100.0 for v in vals]
     c_lat = [PALETTE["teal"] if k > 0 else (PALETTE["navy"] if k == 0 else PALETTE["red"]) for k in ks]
     b_lat = ax_l.bar([str(k) for k in ks], pcts, color=c_lat, width=0.58, alpha=0.92)
@@ -266,8 +271,7 @@ def plot_phase7_evaluation_figures(
     ax_l.set_ylim(0, max(pcts + [10.0]) * 1.18)
     ax_l.set_xlabel("Online Lead Days Before Peak (t_peak − t_online_onset)")
     ax_l.set_ylabel("Share of Event Trends (%)")
-    on_or_before = latency_stats.get("detected_on_or_before_peak_pct", 0.0)
-    ax_l.set_title(f"A. Online Causal Filter Timeliness ({on_or_before:.1f}% Detected ≤ Peak Day)")
+    ax_l.set_title(f"A. Detection Timing vs. Retrospective Peak (n={n_trends:,})")
 
     ax_c = axes2[1]
     arch_rows = cross_branch_stats.get("event_confirmation_by_archetype", [])
@@ -293,7 +297,7 @@ def plot_phase7_evaluation_figures(
         )
 
     fig2.suptitle(
-        "Phase 7 Operational Verification: Causal Online Lead Time & Cross-Branch Agreement",
+        "Phase 7: Detection Timing & Cross-Branch Agreement",
         fontsize=13.5,
         fontweight="bold",
         y=1.02,

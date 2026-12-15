@@ -61,6 +61,9 @@ def build_precision_annotation_sample(
     max_k = max(top_ks)
     per_year = int(hp_cfg.get("stratified_per_year", 15))
     seed = int(hp_cfg.get("random_state", 42))
+    annotators = list(hp_cfg.get("annotators", ANNOTATORS))
+    if len(annotators) < 2 or len(set(annotators)) != len(annotators):
+        raise ValueError("At least two distinct human annotators are required")
     rng = np.random.default_rng(seed)
 
     ev_cat = (
@@ -133,7 +136,7 @@ def build_precision_annotation_sample(
             continue
         # Prioritize articles inside [onset_date, end_date], sorted by date & match_score
         in_win = grp[(grp["date_str"] >= onset_d) & (grp["date_str"] <= end_d)]
-        use_grp = in_win if len(in_win) >= 3 else grp
+        use_grp = in_win
         use_grp = use_grp.sort_values(["date_str", "match_score"], ascending=[True, False])
         use_grp = use_grp.drop_duplicates(subset=["title"]).head(8)
 
@@ -147,16 +150,26 @@ def build_precision_annotation_sample(
 
     # Round-robin balanced assignment across N1..N7 (~23 items each)
     n_total = len(sampled)
-    n_ann = len(ANNOTATORS)
-    prim_ann = [ANNOTATORS[i % n_ann] for i in range(n_total)]
+    n_ann = len(annotators)
+    prim_ann = [annotators[i % n_ann] for i in range(n_total)]
 
     # Select 20% (32 items) stratified across pools for independent secondary annotation
     n_overlap = int(round(0.20 * n_total))
-    overlap_indices = set(np.linspace(0, n_total - 1, num=n_overlap, dtype=int).tolist())
-    sec_ann = [
-        ANNOTATORS[(i + 1) % n_ann] if i in overlap_indices else ""
-        for i in range(n_total)
-    ]
+    overlap_indices = set()
+    for _, pool in sampled.groupby('sample_pool'):
+        count = min(len(pool), int(round(.20 * len(pool))))
+        overlap_indices.update(rng.choice(pool.index.to_numpy(), size=count, replace=False).tolist())
+    available = sorted(set(range(n_total)) - overlap_indices)
+    if len(overlap_indices) < n_overlap:
+        overlap_indices.update(rng.choice(available, n_overlap-len(overlap_indices), replace=False).tolist())
+    elif len(overlap_indices) > n_overlap:
+        overlap_indices = set(rng.choice(sorted(overlap_indices), n_overlap, replace=False).tolist())
+    secondary_load = {a: 0 for a in annotators}
+    sec_ann = [''] * n_total
+    for i in sorted(overlap_indices):
+        person = min((a for a in annotators if a != prim_ann[i]), key=lambda a: (secondary_load[a], annotators.index(a)))
+        sec_ann[i] = person
+        secondary_load[person] += 1
 
     out = pd.DataFrame({
         "sample_order": sampled["sample_order"],

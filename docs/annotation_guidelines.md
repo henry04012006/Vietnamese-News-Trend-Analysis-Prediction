@@ -1,10 +1,10 @@
-# Hướng dẫn gán nhãn — 7 người
+# Hướng dẫn gán nhãn Phase 3 và Phase 7
+
+## 1. Phase 3: gán nhóm sự kiện (7 người)
 
 Giữ **1.356 bài**, mỗi bài có một người chấm chính; **272 bài (~20%)** có thêm
 người chấm chéo độc lập. Tổng **1.628 lượt chấm**. Nhãn dùng để kiểm chứng;
 không dùng tập kiểm chứng để chỉnh ngưỡng phát hiện trend.
-
-## 1. Phase 3: gán nhóm sự kiện
 
 **File:** [phase3_annotation_1356.csv](../data/phase3_annotation_1356.csv), gồm
 663 bài ngày 10/03/2026 và 693 bài ngày 15/06/2026. Đây là đợt gán nhãn hiện tại;
@@ -74,4 +74,27 @@ sự kiện. Chỉ chấm chéo 272 bài đã chọn; bước ghép mã áp dụ
 Bản cuối phải đủ **1.356 `article_id` duy nhất**, mỗi bài có một
 `gold_cluster_id`, không còn dòng `CHUA_RO`. Xuất CSV UTF-8 với các cột:
 `article_id, gold_cluster_id, annotator_id, note`.
+
+## 2. Phase 7 — chấm trend đã phát hiện (5 người)
+
+Mỗi mẫu là **một sự kiện trong một khoảng ngày**. Hãy kiểm tra xem báo chí có đưa tin tăng rõ về cùng một sự vụ trong khoảng đó không. Bộ mẫu có 160 trend, gồm Top 100 và 15 mẫu ngoài Top 100 mỗi năm từ 2023 đến 2026. Có 32 mẫu được hai người chấm độc lập.
+
+### Cách chấm
+
+1. Mở [trang phân công](../data/annotations/trend_precision_samples/reviewers/index.html) và chọn đúng mã. Xem khoảng ngày, cột xanh (số bài) so với đường đỏ (mức nền) và tiêu đề bài báo. Mở bài gốc nếu tiêu đề chưa đủ rõ. Vùng xám là ngày thiếu dữ liệu.
+2. Chọn **`1`** nếu các bài cùng một sự vụ và lượng bài tăng rõ trong khoảng đó. Chọn **`0`** nếu có bằng chứng báo nhầm, ví dụ gộp nhiều sự vụ, chỉ là tin định kỳ hoặc không thấy đợt tăng. Chọn **`CHUA_RO`** nếu thiếu bằng chứng. Ghi một câu lý do cho nhãn `0` và `CHUA_RO`.
+3. Chấm độc lập, mỗi mẫu một nhãn. Chấm xong bấm **Tải kết quả CSV** và gửi file `P7-*_phase7_reviews.csv` cho N7.
+
+### Phân công
+
+| Mã | Chấm chính | Chấm chéo | Tổng lượt |
+|---|---:|---:|---:|
+| P7-A | 32 | 7 | 39 |
+| P7-B | 32 | 7 | 39 |
+| P7-C | 32 | 6 | 38 |
+| P7-D | 32 | 6 | 38 |
+| P7-E (N7) | 32 | 6 | 38 |
+| **Tổng** | **160** | **32** | **192** |
+
+**N7 tổng hợp** 5 CSV theo `trend_id` và vai trò vào bảng mẫu gốc. Giữ hai nhãn độc lập, rồi đối chiếu bất đồng và ghi nhãn đã thống nhất vào `label_final`. Xem lại các mẫu `CHUA_RO`; nếu vẫn thiếu bằng chứng, giữ trạng thái chưa rõ. Chạy `make p7` sau khi hợp nhất để tính Precision@25/50/100 trên các nhóm Top K đủ nhãn.
 

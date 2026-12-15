@@ -228,22 +228,9 @@ def select_and_fit_lifecycle_clusters(
             "smallest_cluster_pct": round(min_cluster_pct, 2),
         })
 
-    # Prefer K=4 when K>=4 has non-trivial clusters and competitive silhouette, else max silhouette
-    # Specifically: among candidates with smallest_cluster_pct >= 3.0% and K >= 4 (richer taxonomy
-    # than trivial binary/ternary spike vs non-spike), pick highest silhouette; fallback to overall best.
-    rich_cands = [r for r in eval_table if r["K"] >= 4 and r["smallest_cluster_pct"] >= 3.0]
-    if rich_cands:
-        # Compare best rich K>=4 against K=3: if K>=4 is within 0.06 silhouette of K=3 (or higher),
-        # choose best rich K>=4 for interpretable multi-archetype lifecycle taxonomy; else overall max.
-        best_rich = max(rich_cands, key=lambda r: r["silhouette_score"])
-        best_overall = max(eval_table, key=lambda r: r["silhouette_score"])
-        chosen_k = (
-            best_rich["K"]
-            if (best_overall["silhouette_score"] - best_rich["silhouette_score"]) <= 0.06
-            else best_overall["K"]
-        )
-    else:
-        chosen_k = max(eval_table, key=lambda r: r["silhouette_score"])["K"]
+    if not eval_table:
+        raise ValueError("No valid lifecycle clustering candidate; provide more distinct trajectories")
+    chosen_k = max(eval_table, key=lambda r: (r["silhouette_score"], -r["davies_bouldin_index"]))["K"]
 
     best_model = models_by_k[chosen_k]
     return {
