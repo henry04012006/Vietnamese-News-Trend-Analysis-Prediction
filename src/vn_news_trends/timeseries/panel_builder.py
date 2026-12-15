@@ -101,11 +101,13 @@ def build_corpus_daily_ts(
     corpus["active_events_count"] = corpus["active_events_count"].fillna(0).astype(np.int64)
     corpus = corpus.sort_values("date").reset_index(drop=True)
 
+    p0_share = float(ts_cfg.get("cold_start_prior_share", 0.0020))
     p0, n_bar = compute_corpus_cold_start_prior(
         non_routine_total=corpus["non_routine_articles"].to_numpy(),
         active_events=corpus["active_events_count"].to_numpy(),
         valid_mask=corpus["is_valid_corpus_day"].to_numpy(dtype=bool),
         window=W,
+        prior_share=p0_share,
     )
     corpus["cold_start_prior_p0"] = p0.astype(np.float64)
     corpus["rolling_valid_mean_n"] = n_bar.astype(np.float64)

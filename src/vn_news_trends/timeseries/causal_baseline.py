@@ -23,20 +23,20 @@ def compute_corpus_cold_start_prior(
     active_events: np.ndarray,
     valid_mask: np.ndarray,
     window: int = 14,
+    prior_share: float = 0.0020,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Compute strictly causal daily cold-start prior p0(t) and mean valid corpus N_bar_W(t).
 
-    p0(t) = 1 / mean_valid_past(active_events) represents the expected daily volume
-    share of an average background event (1 article / day) in the preceding W valid days.
+    Uses a stationary corpus-share prior `prior_share` (default 0.20% of daily corpus)
+    so expected baseline count lambda_0(t) = N(t) * p0 scales strictly proportionally
+    with corpus expansion N(t) across 2023-2026.
     """
     T = len(non_routine_total)
     n_arr = np.where(valid_mask, non_routine_total.astype(np.float64), 0.0)
-    ev_arr = np.where(valid_mask, np.maximum(active_events.astype(np.float64), 1.0), 0.0)
     v_arr = valid_mask.astype(np.float64)
 
     # Prefix sums for O(T) strictly causal window [t-W, t-1]
     cs_n = np.concatenate(([0.0], np.cumsum(n_arr)))
-    cs_ev = np.concatenate(([0.0], np.cumsum(ev_arr)))
     cs_v = np.concatenate(([0.0], np.cumsum(v_arr)))
 
     idx = np.arange(T)
@@ -45,19 +45,13 @@ def compute_corpus_cold_start_prior(
 
     win_v = cs_v[hi] - cs_v[lo]
     win_n = cs_n[hi] - cs_n[lo]
-    win_ev = cs_ev[hi] - cs_ev[lo]
 
-    # Fallback for day 0 (before any history exists): use first valid day's scale
     first_valid_idx = int(np.argmax(valid_mask)) if np.any(valid_mask) else 0
     fallback_n = max(1.0, float(non_routine_total[first_valid_idx]))
-    fallback_ev = max(1.0, float(active_events[first_valid_idx]))
 
     n_bar = np.where(win_v > 0, win_n / np.maximum(win_v, 1.0), fallback_n)
-    ev_bar = np.where(win_v > 0, win_ev / np.maximum(win_v, 1.0), fallback_ev)
-
-    # Background event share p0(t) = 1.0 / max(ev_bar, 1.0)
-    p0 = 1.0 / np.maximum(ev_bar, 1.0)
-    return p0.astype(np.float64), n_bar.astype(np.float64)
+    p0 = np.full(T, float(prior_share), dtype=np.float64)
+    return p0, n_bar.astype(np.float64)
 
 
 def compute_causal_baseline_1d(

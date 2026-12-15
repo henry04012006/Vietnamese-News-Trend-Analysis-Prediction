@@ -4,8 +4,9 @@ timeseries:
   timezone: "Asia/Ho_Chi_Minh"
   # Causal baseline window W (days strictly before t: [t-W, t-1])
   baseline_window_days: 14
-  # Empirical Bayes cold-start shrinkage weight kappa
+  # Empirical Bayes cold-start shrinkage weight kappa & stationary prior volume share p0
   cold_start_kappa: 3.0
+  cold_start_prior_share: 0.0020
   # Post-event zero-padding horizon (days after last_seen to observe decay to 0)
   post_event_tail_days: 14
   # Minimum total non-routine articles for an event or term to enter burst-ready panel

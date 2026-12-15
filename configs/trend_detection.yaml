@@ -20,7 +20,8 @@ robust_zscore:
   eps: 1.0e-6
 
 trend_criteria:
-  min_lift_ratio: 2.5     # y_e(t) / max(lambda_hat, min_expected_lambda) >= k
-  min_daily_articles: 3   # Minimum daily articles m_art to reject 0->1 or 0->2 noise
-  min_event_sources: 2    # Minimum distinct newspapers for event-level trends
-  max_bridge_gap_days: 1  # Allow merging burst days separated by at most 1 quiet/gap day
+  min_lift_ratio: 2.5          # y_e(t) / max(lambda_hat, min_expected_lambda) >= k
+  min_daily_articles: 3        # Absolute minimum count floor to reject 0->1 or 0->2 noise
+  min_daily_volume_share: 0.0075  # Scale-invariant support floor (0.75% of daily corpus N(t))
+  min_event_sources: 2         # Minimum distinct newspapers for cross-outlet salience
+  max_bridge_gap_days: 1       # Allow merging burst days separated by at most 1 quiet/gap day
