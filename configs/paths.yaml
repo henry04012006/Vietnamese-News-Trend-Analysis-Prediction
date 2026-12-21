@@ -27,6 +27,13 @@ data:
   phase3_gold_labels: data/annotations/event_clustering_1356/gold_labels.csv
   phase3_annotation_validation: data/annotations/event_clustering_1356/validation_report.json
   phase3_clustering_evaluation: data/interim/phase3_branch_b_audit.json
+  phase3_sample: data/phase3_annotation_1356.csv
+  phase3_rerank_audit: data/interim/phase3b_reranker_audit.json
+  phase3_rerank_pairs: data/interim/phase3b_reranker_pairs.csv
+  phase3_rerank_sample: data/interim/phase3b_reranker_sample.csv
+  phase3_rerank_full_pairs: data/interim/phase3b_reranker_full_pairs.csv
+  phase3_rerank_full_audit: data/interim/phase3b_reranker_full_audit.json
+  phase3_rerank_full_events: data/processed/article_events_reranked.parquet
 
   # Phase 4 outputs (Canonical Time Series)
   corpus_daily_ts: data/processed/timeseries/corpus_daily_ts.parquet

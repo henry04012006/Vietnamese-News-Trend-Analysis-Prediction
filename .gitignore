@@ -59,3 +59,9 @@ data/processed/*
 
 # Local planning document
 /replan_unsupervised_trend_timeseries.md
+
+# Harness-logs
+harness-logs/
+
+# Plan
+plan/

@@ -1,0 +1,52 @@
+% V.1, Two views of the news stream
+% Replace "The audit reuses these assignments." with the following paragraph.
+% Reproduce with python scripts/03_rerank_branch_b.py using the audit defaults.
+% Outputs in data/interim/ are phase3b_reranker_{audit.json,pairs.csv,sample.csv}.
+% CPU scoring took 141.82 seconds for 336 pairs. At this rate, processing
+% three candidates for each of 34,560 uncertain articles would take about
+% 12 hours. No full-corpus reassignment was used for this comparison.
+
+We tested whether a cross-encoder could recover missed links among the 112
+\texttt{uncertain} articles in the audit. For each article, we kept the saved
+candidate and retrieved up to two other events from the full stream. We used
+only earlier articles from the preceding three days in events at most 14 days
+old. Each event was represented by the article with the highest Jaccard
+similarity between sets of lowercased headline words. We selected the two
+alternatives by this similarity, requiring positive overlap.
+The \href{https://huggingface.co/BAAI/bge-reranker-v2-m3}{BGE reranker v2-m3}
+scored each pair of headlines and leads, truncated to 128 tokens in total.
+We moved only the uncertain article to the highest-ranked event if its sigmoid
+score reached the preset cutoff of 0.5. Otherwise, we kept its original event.
+All comparisons used frozen event histories. We used no labels for tuning.
+
+% VI.2, Event clustering audit
+% Keep the existing baseline paragraph. Replace the table labelled tab:p3
+% with this table and add the paragraph immediately below it.
+
+\begin{table}[htbp]
+\centering
+\caption{Frozen and reranked event assignments on the same 1,356 annotated articles.}
+\label{tab:p3}
+\small
+\begin{tabular}{llrrr}
+\toprule
+Measure & Assignments & Precision & Recall & F1 \\
+\midrule
+\(B^3\) & Frozen & 0.9365 & 0.9295 & 0.9330 \\
+        & Reranked & 0.9238 & 0.9370 & 0.9304 \\
+Pairwise & Frozen & 0.6721 & 0.6013 & 0.6347 \\
+         & Reranked & 0.6482 & 0.6303 & 0.6391 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Reranking changed 59 of 112 uncertain assignments, including 24 that went to
+an alternative candidate. False splits fell from 303 to 281 pairs, while false
+merges rose from 223 to 260. For example, the reranker reunited two reports
+on how space weather could obscure extraterrestrial signals
+(\texttt{P3\_0266} and \texttt{P3\_0314}). Moving a Hanoi school admissions
+story (\texttt{P3\_0164}) separated it from another report on the same Hanoi
+policy (\texttt{P3\_0168}) and grouped it with a distinct admissions story
+from Ho Chi Minh City (\texttt{P3\_0190}). Given the small pairwise F1 gain
+and lower \(B^3\) F1 on this two-day audit, we retained the frozen assignments
+for downstream trend detection.
