@@ -1,0 +1,16 @@
+variant,kind,groups
+no_gap_bridge,exact,1056
+no_gap_bridge,split,23
+no_kleinberg_gate,added,3
+no_kleinberg_gate,exact,1079
+no_lift_gate,added,1
+no_lift_gate,exact,1075
+no_lift_gate,expanded,4
+no_multisource_gate,added,114
+no_multisource_gate,exact,1074
+no_multisource_gate,expanded,5
+no_poisson_gate,added,926
+no_poisson_gate,exact,874
+no_poisson_gate,expanded,185
+no_poisson_gate,merge,10
+no_volume_share_gate,exact,1079

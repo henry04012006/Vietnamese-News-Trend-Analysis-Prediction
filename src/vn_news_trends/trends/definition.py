@@ -85,6 +85,8 @@ def evaluate_burst_day_criteria(
     sources_reached: np.ndarray,
     valid_mask: np.ndarray,
     params: TrendDefinitionParams,
+    *,
+    omit_gate: str | None = None,
 ) -> np.ndarray:
     """Apply the 3 simultaneous mathematical criteria for `is_burst_day`."""
     v = np.asarray(valid_mask, dtype=bool)
@@ -94,13 +96,18 @@ def evaluate_burst_day_criteria(
     surp_val = np.nan_to_num(surprise_score, nan=0.0)
     src_val = np.nan_to_num(sources_reached, nan=0.0)
 
+    if omit_gate is not None and omit_gate not in {
+        "poisson", "kleinberg", "lift", "volume_share", "multisource"
+    }:
+        raise ValueError(f"Unknown burst gate: {omit_gate}")
+
     is_burst = (
         v
-        & (surp_val >= params.surprise_threshold)
-        & (kleinberg_state == 1)
-        & (lift_val >= params.min_lift_ratio)
+        & (True if omit_gate == "poisson" else surp_val >= params.surprise_threshold)
+        & (True if omit_gate == "kleinberg" else kleinberg_state == 1)
+        & (True if omit_gate == "lift" else lift_val >= params.min_lift_ratio)
         & (y_val >= params.min_daily_articles)
-        & (vs_val >= params.min_daily_volume_share)
-        & (src_val >= params.min_event_sources)
+        & (True if omit_gate == "volume_share" else vs_val >= params.min_daily_volume_share)
+        & (True if omit_gate == "multisource" else src_val >= params.min_event_sources)
     )
     return is_burst.astype(bool)

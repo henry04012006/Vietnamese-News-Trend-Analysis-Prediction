@@ -59,3 +59,10 @@ data/processed/*
 
 # Local planning document
 /replan_unsupervised_trend_timeseries.md
+
+# Local ablation runs/logs; only the aggregate handoff tables are tracked.
+/results/ablation/
+/ablation-*.log
+!/docs/ablation_tables/person3_final_gate_counts.csv
+!/docs/ablation_tables/person3_final_transition_counts.csv
+!/docs/ablation_tables/person3_final_topk100_counts.csv

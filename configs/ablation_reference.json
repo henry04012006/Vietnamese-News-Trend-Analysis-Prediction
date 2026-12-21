@@ -1,0 +1,33 @@
+{
+  "source_run": "person3-final",
+  "trend_definition": {
+    "alpha": 0.001, "min_expected_lambda": 0.05, "kleinberg_s": 2.5,
+    "kleinberg_gamma": 1.0, "zscore_window": 14, "zscore_threshold": 3.0,
+    "mad_scale": 1.4826, "eps": 0.000001, "min_lift_ratio": 2.5,
+    "min_daily_articles": 3, "min_daily_volume_share": 0.0075,
+    "min_event_sources": 2, "max_bridge_gap_days": 1
+  },
+  "timeseries": {
+    "baseline_window_days": 14, "cold_start_kappa": 3.0,
+    "cold_start_prior_share": 0.002, "post_event_tail_days": 14,
+    "min_event_total_articles": 2, "min_term_total_articles": 15,
+    "min_term_max_daily": 3, "freq": "D", "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "time_tolerance_days": 1,
+  "phase4_code_sha256": {
+    "causal_baseline.py": "02ee796dbf99f935c78e40b683ac791c9545804a56df79c4e5044f6b30a4c05a",
+    "panel_builder.py": "7fa72e29f821536fd7913245e114051bb65990cd633de41164b1e6a0a171ae0b"
+  },
+  "inputs_sha256": {
+    "corpus_daily_ts": "5dc2e97f86b2a5365948228962a4bdf265f7383fcb82fbe15ce70bbb59305f62",
+    "event_daily_ts": "4e84b2ebe7e2ae92c1e6b1e97750937bc84c65e8e20f8bdf8e287fd321ef1f21",
+    "term_entity_daily_ts": "310033dcf72d6621f3dd673a342140c62d4261b961fb58bdd382caf6a0908cfb",
+    "events": "900bfc609b76a08a84c3e3c89a14a8a1bd29a2ce896c5e773e9f09d99e2051ef",
+    "article_routine_flags": "c7615091a40fb3426e6d1793b67c106c78b9c902627bbc24ddda94ed5fe3a114",
+    "article_events": "33e8d5e03f1a9920d7bea46761c07a3bcc1eb5aad8042ee38f38d004f5518d00",
+    "article_terms": "1a931f0c8630036831142780a4df54830a617ec043af25efa41d76ee2a0c0c02",
+    "bursts_event_daily": "adbab93c3bfac31cba9eb619958fd9aa245fff229958c2b17c818113cb8e0049",
+    "bursts_term_daily": "48e9471d80b9ce9ac30aac01588adb3c9ee63d962b168e2540b77f7764f74bd9",
+    "trend_catalog": "75241f9100da638492a312fa6efedbb5303d2546d8e8ece2befda14e08e0ca48"
+  }
+}

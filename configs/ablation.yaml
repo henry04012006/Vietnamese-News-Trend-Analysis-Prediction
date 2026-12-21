@@ -1,0 +1,13 @@
+# Person 3: branch B only. All detector thresholds come from trend_detection.yaml.
+episode_k: [25, 50, 100]
+event_k: 100
+batch_seed: 3127
+label_export: 'phase7_trend_precision_160 - phase7_trend_precision_160_new.csv'
+variants:
+  full: null
+  no_poisson_gate: poisson
+  no_kleinberg_gate: kleinberg
+  no_lift_gate: lift
+  no_volume_share_gate: volume_share
+  no_multisource_gate: multisource
+  no_gap_bridge: gap_bridge
