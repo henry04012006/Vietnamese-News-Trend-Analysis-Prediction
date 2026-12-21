@@ -7,7 +7,6 @@
 # Keys under timeseries.* rebuild the Phase 4 panels before rerunning Phase 5.
 
 grids:
-  # --- Core detector thresholds (main table and figure) -------------------------------
   # Kleinberg burst-state rate multiplier s (lambda_1 = s * lambda_0). Also changes the
   # episode weight w = sum max(0, y ln s - (s-1) lambda). Fine steps around 2.5.
   trend_detection.kleinberg.s: [1.5, 2.0, 2.25, 2.5, 2.75, 3.0, 4.0]           # ref 2.5
@@ -24,36 +23,6 @@ grids:
 
   # Cold-start prior share p0 (Phase 4 baseline; panels are rebuilt for each value).
   timeseries.timeseries.cold_start_prior_share: [0.0005, 0.001, 0.0015, 0.002, 0.003, 0.004, 0.008]  # ref 0.002
-
-  # --- Remaining fixed numbers (supplementary table and figure) -----------------------
-  # Causal baseline window W in days (Phase 4 rebuilt).
-  timeseries.timeseries.baseline_window_days: [7, 10, 14, 21, 28]  # ref 14
-
-  # Prior strength kappa of the cold-start shrinkage (Phase 4 rebuilt).
-  timeseries.timeseries.cold_start_kappa: [1.0, 2.0, 3.0, 5.0, 10.0]  # ref 3
-
-  # Daily corpus-share floor.
-  trend_detection.trend_criteria.min_daily_volume_share: [0.0, 0.0025, 0.005, 0.0075, 0.01, 0.015]  # ref 0.0075
-
-  # Minimum distinct outlets reached by the event up to day t.
-  trend_detection.trend_criteria.min_event_sources: [1, 2, 3]  # ref 2
-
-  # Valid quiet days that may be bridged inside one episode.
-  trend_detection.trend_criteria.max_bridge_gap_days: [0, 1, 2, 3]  # ref 1
-
-  # Kleinberg transition-cost coefficient gamma (tau = gamma * ln n).
-  trend_detection.kleinberg.gamma: [0.5, 1.0, 1.5, 2.0]  # ref 1
-
-  # Floor on the expected count lambda.
-  trend_detection.poisson_surprise.min_expected_lambda: [0.01, 0.05, 0.1, 0.2]  # ref 0.05
-
-# Parameters shown in the main figure; the rest go to the supplementary figure.
-core:
-  - trend_detection.kleinberg.s
-  - trend_detection.trend_criteria.min_lift_ratio
-  - trend_detection.poisson_surprise.alpha
-  - trend_detection.trend_criteria.min_daily_articles
-  - timeseries.timeseries.cold_start_prior_share
 
 evaluation:
   top_k: [25, 50, 100]

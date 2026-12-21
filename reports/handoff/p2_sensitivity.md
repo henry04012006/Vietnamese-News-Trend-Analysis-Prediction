@@ -1,15 +1,14 @@
 # Người 2 · Sensitivity — bàn giao
 
-Cập nhật 22/12/2026: lưới thử mịn hơn quanh giá trị gốc, thêm 7 tham số còn lại của Phase 4–5, có precision theo nhãn Phase 7.
+Thực nghiệm one-at-a-time trên 5 tham số được giao: Kleinberg `s`, lift `k`, ngưỡng Poisson S, số bài tối thiểu, prior `p0`. Có precision theo nhãn Phase 7.
 
 ## Đã làm
 
-- **Báo cáo chỉ đưa 5 tham số chính** (`s`, lift, S, số bài, `p0`). 7 tham số còn lại chỉ được nhắc 1 câu trong VI.5; số liệu của chúng nằm trong CSV và hình `fig12` (không đưa vào báo cáo), dùng khi bị hỏi.
-- **Config mức thử:** `configs/sensitivity.yaml`. Cấu hình gốc trong `trend_detection.yaml` và `timeseries.yaml` giữ nguyên. Danh sách `core` chọn 5 tham số cho bảng và hình chính; các tham số còn lại vào bảng và hình phụ.
+- **Config mức thử:** `configs/sensitivity.yaml`. Cấu hình gốc trong `trend_detection.yaml` và `timeseries.yaml` giữ nguyên.
 - **Script:** `scripts/05b_sensitivity_analysis.py` và module `src/vn_news_trends/evaluation/sensitivity.py`.
-  Mỗi mức thử chạy lại toàn bộ Phase 5: Kleinberg, các điều kiện burst, tách episode, nhánh term và cross-branch. Các tham số `timeseries.*` (`p0`, cửa sổ, κ) dựng lại cả baseline Phase 4.
+  Mỗi mức thử chạy lại toàn bộ Phase 5: Kleinberg, các điều kiện burst, tách episode, nhánh term và cross-branch. Riêng các mức `p0` dựng lại cả baseline Phase 4.
   Bản cũ trong `temporal_stability.py` chỉ lọc lại ngày burst với trạng thái Kleinberg cố định và đếm *event*, không đếm *episode*.
-- **Các tham số đã thử (64 mức, mỗi lần đổi một tham số):**
+- **Các tham số đã thử (29 mức thử ngoài cấu hình gốc, mỗi lần đổi một tham số):**
 
   | Tham số | Gốc | Mức thử |
   | --- | --- | --- |
@@ -18,38 +17,29 @@ Cập nhật 22/12/2026: lưới thử mịn hơn quanh giá trị gốc, thêm 
   | Ngưỡng Poisson S = −log10 α | 3 | 2 · 2,5 · 2,75 · 3,25 · 3,5 · 4 · 5 |
   | Số bài tối thiểu | 3 | 2 · 4 · 5 |
   | Prior `p0` | 0,002 | 0,0005 · 0,001 · 0,0015 · 0,003 · 0,004 · 0,008 |
-  | Cửa sổ baseline W (ngày) | 14 | 7 · 10 · 21 · 28 |
-  | κ | 3 | 1 · 2 · 5 · 10 |
-  | Tỉ trọng tối thiểu | 0,75% | 0 · 0,25% · 0,5% · 1% · 1,5% |
-  | Số nguồn tối thiểu | 2 | 1 · 3 |
-  | Số ngày yên được nối | 1 | 0 · 2 · 3 |
-  | Kleinberg γ | 1 | 0,5 · 1,5 · 2 |
-  | Sàn λ | 0,05 | 0,01 · 0,1 · 0,2 |
 
-- **Chạy lại:** cần đầu ra p2–p4, sau đó chạy `PYTHONPATH=src python3 scripts/05b_sensitivity_analysis.py --labels data/interim/phase7_labels_160.csv`. Mất khoảng 15 phút.
+- **Chạy lại:** cần đầu ra p2–p4, sau đó chạy `PYTHONPATH=src python3 scripts/05b_sensitivity_analysis.py --labels data/interim/phase7_labels_160.csv`. Mất khoảng 8 phút.
 - **Đầu ra:**
   - `reports/phase_summaries/p5_sensitivity_oat.csv`, đủ cột
   - `reports/phase_summaries/p5_sensitivity_oat.md`
-  - `reports/final_report/figures/fig11_sensitivity_oat.png` (5 tham số chính)
-  - `reports/final_report/figures/fig12_sensitivity_oat_supplementary.png` (7 tham số còn lại)
+  - `reports/final_report/figures/fig11_sensitivity_oat.png`
   - Catalog event của từng mức ở `data/interim/sensitivity/`
 - **Cách khớp episode:** hai episode khớp nhau khi cùng event và khoảng `[onset, end]` giao nhau. Top-K overlap là tỉ lệ episode thuộc Top-K gốc vẫn nằm trong Top-K của mức thử.
 - **Nhãn Phase 7:** dùng `phase7_trend_precision_160_merged_final.xlsx`, chuyển sang CSV ở `data/interim/phase7_labels_160.csv`. Lấy `label_primary`: 160 episode, 145 nhãn 1, 15 nhãn 0. Cả 160 episode đều khớp được với bản chạy lại. Nhãn được chuyển sang mức thử qua phép khớp khoảng ngày nêu trên. Các cột: `labeled_precision_pct`, `tp_retained_pct`, `fp_removed_pct` (cùng cách tính với bảng Poisson vs NB2 của người 6) và `P@K_labeled`.
 
 ## Kết quả chính (tiếng Việt)
 
-1. **Đầu bảng ổn định.** Với mức thử liền kề giá trị gốc của 5 tham số chính (`s` 2,25/2,75; `k` 2,25/2,75; S 2,75/3,25; `p0` 0,0015/0,003), Top-100 còn giữ 95–99%.
+1. **Đầu bảng ổn định.** Với mức thử liền kề giá trị gốc (`s` 2,25/2,75; `k` 2,25/2,75; S 2,75/3,25; `p0` 0,0015/0,003), Top-100 còn giữ 95–99%.
 2. **Tổng số trend nhạy với S và `p0`.** Chỉ đổi sang mức liền kề, số episode đã đổi 14–28% (S: 1.226 và 932; `p0`: 1.358 và 778). Vì vậy con số 1.079/1.080 trend phụ thuộc vào ngưỡng, không phải số tuyệt đối.
-3. **Chất lượng theo nhãn gần như không đổi** qua cả 64 mức: tỉ lệ nhãn 1 trong các đợt còn giữ là 89,9–93,5%, gốc 90,6% (khoảng tin cậy 85,1–94,2%). P@100 nằm trong 90,5–93,8%.
-4. **Siết tham số thì đổi trend sai lấy trend thật.** S ≥ 5 loại 8/15 đợt sai nhưng mất 30% trend thật; số nguồn ≥ 3 loại 5/15 đợt sai nhưng mất 19%.
-5. **Các tham số không nhạy:** cửa sổ 7–28 ngày, sàn λ, γ ≤ 1, lift ≤ 2,5, số bài 2–4, tỉ trọng ≤ 0,75% (thừa, khớp ablation của P3).
+3. **Chất lượng theo nhãn gần như không đổi** qua mọi mức thử: tỉ lệ nhãn 1 trong các đợt còn giữ là 89,9–93,5%, gốc 90,6% (khoảng tin cậy 85,1–94,2%). P@100 nằm trong 91,1–93,8%.
+4. **Siết tham số thì đổi trend sai lấy trend thật.** S ≥ 5 loại 8/15 đợt sai nhưng mất 30% trend thật; `p0` = 0,008 loại 7/15 đợt sai nhưng mất 34,5%.
+5. **Không nhạy:** lift ≤ 2,5 và số bài tối thiểu 2–4 cho danh sách gần như hoặc hoàn toàn giống bản gốc.
 6. **Giới hạn của nhãn.** Mọi ghi chú có nêu lý do cho nhãn 0 đều nói cụm gộp nhiều sự vụ khác nhau. Như vậy nhãn chủ yếu đo độ thuần của cụm (Phase 3B), và ít nhạy với ngưỡng phát hiện ở Phase 5. Phải ghi rõ điều này, để không ai hiểu "precision không đổi" thành "tham số nào cũng tốt như nhau".
 
 ## Lưu ý cho người 1 và người 3
 
 - **Lệch phiên bản nhãn với người 6:** bản nháp của người 6 ghi 159 nhãn (126 nhãn 1, 33 nhãn 0, precision Poisson 79,25%). File `merged_final` có 160 nhãn (145 nhãn 1, 15 nhãn 0, precision 90,6%). P3 dùng `phase7_trend_precision_160_new.csv` (98/100 nhãn ở Top-100). Cả nhóm cần dùng chung một file nhãn trước khi đưa số vào báo cáo.
 - **Lệch 1 episode:** chạy lại cấu hình gốc ra 1.080 event episode (988 event), trong khi báo cáo cũ ghi 1.079 (987 event). Bộ lọc routine bây giờ loại 16.769 bài, báo cáo cũ ghi 16.768. Mọi so sánh dưới đây lấy bản chạy lại làm mốc. Ablation của P3 dùng artifact cũ nên ra 1.423 ngày chỉ bị Poisson chặn, còn bản chạy lại ra 1.422; đoạn LaTeX bên dưới không nhắc con số này, mà trỏ sang bảng ablation.
-- **Bridge 0 ngày:** ở đây là `max_bridge_gap_days = 0`, nên vẫn nối qua ngày mask. P3 tắt hẳn việc nối, kể cả qua ngày mask, và đo trùng khớp chính xác theo ngày bắt đầu/kết thúc. Vì vậy hai con số Top-100 (92% ở đây, 82% ở P3) khác nhau là đúng.
 - **Lỗi nhỏ trong báo cáo cũ.** Ở V.2, công thức `w` viết `1.5λ`. Thực chất đó là `(s−1)λ` với `s = 2.5`, nên `w` thay đổi theo `s`. Đoạn mới bên dưới đã viết lại theo `s`.
 - **Câu cần sửa ở V.3:** *"The sensitivity analysis varies the surprise, lift, and minimum share thresholds one at a time while holding the historical state series fixed. It reports agreement of event sets, so it cannot establish which threshold has the highest manual precision."* Câu này không còn đúng. Thay bằng: *"The sensitivity analysis reruns the detector for one changed parameter at a time and compares each catalog with the reference, both by agreement and by the Phase 7 labels."*
 
@@ -100,9 +90,7 @@ The catalog size depends on the surprise cutoff and the prior share. Moving to t
 
 The Kleinberg ratio behaves asymmetrically. With \(s\le2.25\), the daily advantage \(y\log s-(s-1)\lambda\) is smaller, fewer days enter the burst state, and the catalog shrinks to between 669 and 1{,}065 episodes. With \(s\) between 2.75 and 4, nearly the same 1{,}082--1{,}083 episodes are found, but \(w\) is reweighted and Top-100 overlap falls to between 93\% and 98\%. A lift floor at or below 2.5 changes almost nothing. A floor of 3.0 or 4.0 removes days from events that already have a high baseline, which lowers their weight and drops Top-25 overlap to 88\% and 80\%. Minimum daily articles of 2 to 4 give an identical event catalog, and 5 removes 35 episodes outside the Top 100.
 
-We applied the same procedure to the remaining fixed values (baseline window, prior strength \(\kappa\), share floor, minimum outlets, bridged quiet days, Kleinberg cost \(\gamma\), and the floor on \(\lambda\)). None changed the Top 100 more than the five parameters above, and the window, the \(\lambda\) floor, and share floors up to 0.75\% left the catalog almost or exactly unchanged.
-
-Detection timing is less sensitive than catalog size. The share of episodes whose forward filter qualifies strictly before the retrospective peak ranges from 7.4\% to 15.3\% over all settings and from 8.9\% to 10.5\% at the neighbouring values. Every episode has a forward-filter qualification day. Matched episodes move their onset by at most 0.12 days on average, and at most 3.4\% change their peak day. Cross-branch corroboration of the Top 100 stays between 91\% and 98\%.
+Detection timing is less sensitive than catalog size. The share of episodes whose forward filter qualifies strictly before the retrospective peak ranges from 7.4\% to 15.3\% over all settings and from 8.9\% to 10.5\% at the values next to the reference. Every episode has a forward-filter qualification day. Matched episodes move their onset by at most 0.12 days on average, and at most 3.4\% change their peak day. Cross-branch corroboration of the Top 100 stays between 91\% and 98\%.
 
 \begin{table}[htbp]
 \centering
