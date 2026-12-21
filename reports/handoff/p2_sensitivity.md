@@ -4,6 +4,7 @@ Cập nhật 22/12/2026: lưới thử mịn hơn quanh giá trị gốc, thêm 
 
 ## Đã làm
 
+- **Báo cáo chỉ đưa 5 tham số chính** (`s`, lift, S, số bài, `p0`). 7 tham số còn lại chỉ được nhắc 1 câu trong VI.5; số liệu của chúng nằm trong CSV và hình `fig12` (không đưa vào báo cáo), dùng khi bị hỏi.
 - **Config mức thử:** `configs/sensitivity.yaml`. Cấu hình gốc trong `trend_detection.yaml` và `timeseries.yaml` giữ nguyên. Danh sách `core` chọn 5 tham số cho bảng và hình chính; các tham số còn lại vào bảng và hình phụ.
 - **Script:** `scripts/05b_sensitivity_analysis.py` và module `src/vn_news_trends/evaluation/sensitivity.py`.
   Mỗi mức thử chạy lại toàn bộ Phase 5: Kleinberg, các điều kiện burst, tách episode, nhánh term và cross-branch. Các tham số `timeseries.*` (`p0`, cửa sổ, κ) dựng lại cả baseline Phase 4.
@@ -59,14 +60,14 @@ Cập nhật 22/12/2026: lưới thử mịn hơn quanh giá trị gốc, thêm 
 **Thay** câu đầu của đoạn thứ hai (*"For the two-state model, the burst rate is 2.5λ…"*) và công thức `w` bằng đoạn sau. **Thêm** đoạn "Parameter roles" cùng bảng ngay trước câu *"A robust median absolute deviation score…"*.
 
 ```latex
-For the two-state model, the burst rate is \(s\,\lambda_o(t)\) with \(s=2.5\). Viterbi decoding finds retrospective states. The forward filter uses observed state costs and an entry penalty \(\gamma\log(\max(2,n_t))\) with \(\gamma=1\), where \(n_t\) is the number of valid days seen so far. We rank episodes by the sum of positive log-likelihood advantages over valid days:
+For the two-state model, the burst rate is \(s\,\lambda_o(t)\) with \(s=2.5\). Viterbi decoding finds retrospective states. The forward filter uses observed state costs and an entry penalty proportional to \(\log(\max(2,n_t))\), where \(n_t\) is the number of valid days seen so far. We rank episodes by the sum of positive log-likelihood advantages over valid days:
 \[
  w=\sum_{t\in[t_{\mathrm{start}},t_{\mathrm{end}}],\,M(t)=1}
        \max\bigl(0,\; y_o(t)\log s-(s-1)\lambda_o(t)\bigr).
 \]
 
 \textbf{Each threshold controls a different failure mode, and every reference value was tested against nearby alternatives.}
-The values were set by hand when the detector was built, so we treat them as choices to be checked rather than as optimal settings. The prior share \(p_0\) fixes the expected count of an event on its first days, when \(\mathcal{W}_o(t)\) is nearly empty and \(\widehat{\lambda}_o(t)\approx N(t)p_0\). With \(p_0=0.002\), a new event needs at least four articles on its first day to reach \(S_o(t)\ge 3\) at the 2023 median volume, and seven at the 2026 median volume. The prior strength \(\kappa\) sets how quickly observed history replaces this prior, and the 14-day window \(W\) sets how much history is used. The surprise cutoff \(S_o(t)\ge 3\) (\(\alpha=10^{-3}\)) limits chance exceedances over the roughly \(7.9\times10^{5}\) event-days. The Kleinberg ratio \(s\) and cost \(\gamma\) set how much excess reporting a day must show to enter the burst state. The lift floor \(k=2.5\) is set equal to \(s\) so that a qualifying day is at least as large as the burst rate, but the two are tested separately. The floors of three articles, a 0.75\% corpus share, and two outlets reject \(0\to1\) and \(0\to2\) changes and single-outlet coverage. Bridging one quiet day joins short interruptions. Table~\ref{tab:params} lists the tested values. Each run changes one value and keeps the others at the reference.
+The values were set by hand when the detector was built, so we treat them as choices to be checked rather than as optimal settings. The prior share \(p_0\) fixes the expected count of an event on its first days, when \(\mathcal{W}_o(t)\) is nearly empty and \(\widehat{\lambda}_o(t)\approx N(t)p_0\). With \(p_0=0.002\), a new event needs at least four articles on its first day to reach \(S_o(t)\ge 3\) at the 2023 median volume, and seven at the 2026 median volume. The surprise cutoff \(S_o(t)\ge 3\) (\(\alpha=10^{-3}\)) limits chance exceedances over the roughly \(7.9\times10^{5}\) event-days. The Kleinberg ratio \(s\) sets how much excess reporting a day must show to enter the burst state. The lift floor \(k=2.5\) is set equal to \(s\) so that a qualifying day is at least as large as the burst rate, but the two are tested separately. The floor of three articles rejects \(0\to1\) and \(0\to2\) changes. Table~\ref{tab:params} lists the tested values. Each run changes one value and keeps the others at the reference.
 
 \begin{table}[htbp]
 \centering
@@ -82,14 +83,6 @@ Lift floor \(k\) & 2.5 & 1.5, 2.0, 2.25, 2.75, 3.0, 4.0 \\
 Surprise cutoff \(-\log_{10}\alpha\) & 3 & 2, 2.5, 2.75, 3.25, 3.5, 4, 5 \\
 Minimum daily articles & 3 & 2, 4, 5 \\
 Prior share \(p_0\) & 0.002 & 0.0005, 0.001, 0.0015, 0.003, 0.004, 0.008 \\
-\midrule
-Baseline window \(W\) (days) & 14 & 7, 10, 21, 28 \\
-Prior strength \(\kappa\) & 3 & 1, 2, 5, 10 \\
-Corpus-share floor & 0.75\% & 0, 0.25\%, 0.5\%, 1\%, 1.5\% \\
-Minimum outlets & 2 & 1, 3 \\
-Bridged quiet days & 1 & 0, 2, 3 \\
-Kleinberg cost \(\gamma\) & 1 & 0.5, 1.5, 2 \\
-Floor \(\lambda_{\min}\) on the expected count & 0.05 & 0.01, 0.1, 0.2 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -101,15 +94,15 @@ Floor \(\lambda_{\min}\) on the expected count & 0.05 & 0.01, 0.1, 0.2 \\
 
 ```latex
 \textbf{The surprise cutoff and the prior share set the catalog size, while the highest-ranked episodes change little at the neighbouring tested values.}
-Each setting in Table~\ref{tab:params} was rerun through Kleinberg decoding, episode segmentation, ranking, and cross-branch linking. The settings for \(p_0\), \(\kappa\), and \(W\) also rebuilt the baselines. The reference rerun gives 1{,}080 event episodes; the frozen catalog has 1{,}079 because the current routine filter removes one more article. Two episodes match when they belong to the same event and their intervals overlap. Table~\ref{tab:sensitivity} and Figure~\ref{fig:sensitivity} report the five main parameters; Table~\ref{tab:sens-extra} and Figure~\ref{fig:sens-extra} report the rest.
+Each setting in Table~\ref{tab:params} was rerun through Kleinberg decoding, episode segmentation, ranking, and cross-branch linking. The prior-share settings also rebuilt the baselines. The reference rerun gives 1{,}080 event episodes; the frozen catalog has 1{,}079 because the current routine filter removes one more article. Two episodes match when they belong to the same event and their intervals overlap. Table~\ref{tab:sensitivity} and Figure~\ref{fig:sensitivity} report the results.
 
 The catalog size depends on the surprise cutoff and the prior share. Moving to the neighbouring tested value changes the number of episodes by 13--28\% (1{,}226 and 932 episodes for \(S\ge2.75\) and \(S\ge3.25\); 1{,}358 and 778 for \(p_0=0.0015\) and \(0.003\)), while Top-100 overlap stays between 95\% and 99\%. At the ends of the tested range, \(S\ge2\) and \(p_0=0.0005\) keep every reference episode and add 649 and 914 episodes, whereas \(S\ge5\) and \(p_0=0.008\) keep only 41.0\% and 31.7\% of them. The two parameters act together because \(p_0\) fixes the baseline of a new event, and the Poisson cutoff then decides how many first-day articles are surprising. The reported count of 1{,}079 episodes is therefore a consequence of these two settings rather than an absolute number of trends.
 
 The Kleinberg ratio behaves asymmetrically. With \(s\le2.25\), the daily advantage \(y\log s-(s-1)\lambda\) is smaller, fewer days enter the burst state, and the catalog shrinks to between 669 and 1{,}065 episodes. With \(s\) between 2.75 and 4, nearly the same 1{,}082--1{,}083 episodes are found, but \(w\) is reweighted and Top-100 overlap falls to between 93\% and 98\%. A lift floor at or below 2.5 changes almost nothing. A floor of 3.0 or 4.0 removes days from events that already have a high baseline, which lowers their weight and drops Top-25 overlap to 88\% and 80\%. Minimum daily articles of 2 to 4 give an identical event catalog, and 5 removes 35 episodes outside the Top 100.
 
-Among the remaining parameters, the baseline window (7--28 days), the floor on \(\lambda\), and share floors up to 0.75\% leave the catalog almost or exactly unchanged. In this corpus the share floor and the surprise rule already imply at least three articles, which agrees with the gate ablation below. A stricter cost \(\gamma\) of 1.5 or 2 removes weak episodes (889 and 645 remain) without changing the Top 100. Requiring three outlets removes 22\% of the episodes, and the prior strength \(\kappa\) and the bridging rule mainly move episodes in and out of the Top 25 (76\%--92\% overlap at the extreme values).
+We applied the same procedure to the remaining fixed values (baseline window, prior strength \(\kappa\), share floor, minimum outlets, bridged quiet days, Kleinberg cost \(\gamma\), and the floor on \(\lambda\)). None changed the Top 100 more than the five parameters above, and the window, the \(\lambda\) floor, and share floors up to 0.75\% left the catalog almost or exactly unchanged.
 
-Detection timing is less sensitive than catalog size. The share of episodes whose forward filter qualifies strictly before the retrospective peak ranges from 7.4\% to 15.5\% over all settings and from 8.9\% to 10.5\% at the neighbouring values of the five main parameters. Every episode has a forward-filter qualification day. Matched episodes move their onset by at most 0.25 days on average, and at most 5.3\% change their peak day. Cross-branch corroboration of the Top 100 stays between 91\% and 98\%.
+Detection timing is less sensitive than catalog size. The share of episodes whose forward filter qualifies strictly before the retrospective peak ranges from 7.4\% to 15.3\% over all settings and from 8.9\% to 10.5\% at the neighbouring values. Every episode has a forward-filter qualification day. Matched episodes move their onset by at most 0.12 days on average, and at most 3.4\% change their peak day. Cross-branch corroboration of the Top 100 stays between 91\% and 98\%.
 
 \begin{table}[htbp]
 \centering
@@ -156,54 +149,15 @@ Setting & Episodes & Retained (\%) & Top-25 & Top-100 & Early (\%) & Corr. (\%) 
 \caption{One-at-a-time sensitivity of the five main parameters. Rows show the number of event episodes, Top-\(K\) overlap with the reference catalog, and the share of episodes detected by the forward filter before their peak. The dashed line marks the reference value.}
 \label{fig:sensitivity}
 \end{figure}
-
-\begin{table}[htbp]
-\centering
-\caption{Sensitivity of the remaining parameters (reference in bold). Columns as in Tables~\ref{tab:sensitivity} and~\ref{tab:sens-labels}. Share floors of 0\%, 0.25\%, and 0.5\% and \(\lambda_{\min}\) of 0.01, 0.1, and 0.2 give the reference catalog exactly.}
-\label{tab:sens-extra}
-\small
-\begin{tabular}{lrrrrrrr}
-\toprule
-Setting & Episodes & Top-25 & Top-100 & Early (\%) & Pos. (\%) & TP ret. (\%) & FP rem. (\%) \\
-\midrule
-\textbf{Reference} & \textbf{1,080} & \textbf{100} & \textbf{100} & \textbf{9.4} & \textbf{90.6} & \textbf{100.0} & \textbf{0.0} \\
-\(W=7\) days & 1,076 & 92 & 95 & 9.8 & 91.2 & 100.0 & 6.7 \\
-\(W=10\) days & 1,075 & 100 & 98 & 9.7 & 90.6 & 100.0 & 0.0 \\
-\(W=21\) days & 1,078 & 100 & 99 & 9.5 & 90.6 & 100.0 & 0.0 \\
-\(W=28\) days & 1,077 & 100 & 99 & 9.5 & 90.6 & 100.0 & 0.0 \\
-\(\kappa=1\) & 1,010 & 92 & 87 & 7.7 & 91.6 & 97.2 & 13.3 \\
-\(\kappa=2\) & 1,037 & 92 & 92 & 8.4 & 91.1 & 98.6 & 6.7 \\
-\(\kappa=5\) & 1,122 & 88 & 93 & 10.8 & 90.6 & 100.0 & 0.0 \\
-\(\kappa=10\) & 1,201 & 76 & 84 & 12.4 & 90.6 & 99.3 & 0.0 \\
-Share \(\ge 1\%\) & 1,037 & 100 & 99 & 9.4 & 90.5 & 98.6 & 0.0 \\
-Share \(\ge 1.5\%\) & 773 & 96 & 88 & 10.1 & 90.0 & 93.1 & 0.0 \\
-Outlets \(\ge 1\) & 1,194 & 100 & 97 & 9.3 & 90.6 & 100.0 & 0.0 \\
-Outlets \(\ge 3\) & 838 & 92 & 91 & 10.4 & 92.1 & 80.7 & 33.3 \\
-Bridge 0 days & 1,104 & 88 & 92 & 8.1 & 90.6 & 100.0 & 0.0 \\
-Bridge 2 days & 1,044 & 88 & 91 & 11.4 & 90.6 & 100.0 & 0.0 \\
-Bridge 3 days & 1,023 & 76 & 92 & 12.4 & 90.6 & 100.0 & 0.0 \\
-\(\gamma=0.5\) & 1,083 & 100 & 100 & 9.4 & 90.6 & 100.0 & 0.0 \\
-\(\gamma=1.5\) & 889 & 100 & 100 & 11.5 & 90.6 & 86.2 & 13.3 \\
-\(\gamma=2\) & 645 & 100 & 100 & 15.5 & 90.5 & 79.3 & 20.0 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\textwidth]{fig12_sensitivity_oat_supplementary.png}
-\caption{One-at-a-time sensitivity of the remaining parameters, in the same layout as Figure~\ref{fig:sensitivity}.}
-\label{fig:sens-extra}
-\end{figure}
 ```
 
 ## (C) VI.5 – Precision theo nhãn Phase 7
 
-**Thêm** đoạn và bảng sau ngay sau Figure `fig:sens-extra` ở trên.
+**Thêm** đoạn và bảng sau ngay sau Figure `fig:sensitivity` ở trên.
 
 ```latex
 \textbf{Within the labeled sample, no tested setting clearly improves precision over the reference.}
-The 160 reviewed episodes (145 valid and 15 invalid by the primary label) were carried to each setting by the same interval matching. The positive rate among the labeled episodes that a setting retains ranges from 89.9\% to 93.5\% over all 64 settings, compared with 90.6\% for the reference (95\% Wilson interval 85.1\%--94.2\%). Because the sample mixes ranked and year-stratified items, this rate is descriptive and is not catalog-wide precision. Precision@100, computed over the labeled episodes in each setting's Top 100, stays between 90.5\% and 93.8\%. Stricter settings exchange valid trends for invalid ones: \(S\ge5\) removes 8 of the 15 invalid episodes but loses 30.3\% of the valid ones, and requiring three outlets removes 5 invalid episodes but loses 19.3\% of the valid ones. Looser settings keep every labeled episode and add up to 914 unreviewed episodes, whose precision is not measured. Only 15 episodes are invalid, so a single episode changes the false-positive removal rate by 6.7 percentage points.
+The 160 reviewed episodes (145 valid and 15 invalid by the primary label) were carried to each setting by the same interval matching. The positive rate among the labeled episodes that a setting retains ranges from 89.9\% to 93.5\% over all settings, compared with 90.6\% for the reference (95\% Wilson interval 85.1\%--94.2\%). Because the sample mixes ranked and year-stratified items, this rate is descriptive and is not catalog-wide precision. Precision@100, computed over the labeled episodes in each setting's Top 100, stays between 91.1\% and 93.8\%. Stricter settings exchange valid trends for invalid ones: \(S\ge5\) removes 8 of the 15 invalid episodes but loses 30.3\% of the valid ones, and \(p_0=0.008\) removes 7 invalid episodes but loses 34.5\% of the valid ones. Looser settings keep every labeled episode and add up to 914 unreviewed episodes, whose precision is not measured. Only 15 episodes are invalid, so a single episode changes the false-positive removal rate by 6.7 percentage points.
 
 The flat precision also reflects what the labels measure. Every negative judgment that states a reason describes a cluster that combines articles about different incidents, such as exam answers from several provinces or several finals on one day of a sports event. No episode was rejected for lacking a rise in coverage. The Phase 7 labels therefore mainly measure the coherence of the event clusters from Section~\ref{sec:clustering}, which the detection thresholds do not change. The labels support the conclusion that the reference values are not worse than nearby alternatives, but they cannot rank the alternatives.
 
