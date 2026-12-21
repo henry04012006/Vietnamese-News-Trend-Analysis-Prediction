@@ -36,7 +36,7 @@ def build_periodic_routine_flags(
         Must contain ['article_id', 'decision'].
     cfg : dict
         Loaded from `configs/preprocessing.yaml`.
-    """
+    """ 
     merged = df_articles[["article_id", "title"]].merge(
         df_events[["article_id", "decision"]],
         on="article_id",

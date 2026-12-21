@@ -1,4 +1,22 @@
-# Git handoff — Phần Người 3, gồm đợt đầu và phần phân tích tiếp theo
+# Git handoff — Phần Người 3
+
+## Đợt XLSX hiện hành
+
+Checkout hiện có Git: `ablation/person3`, HEAD `4c79af9`, ban đầu sạch. Chỉ fetch hai remote refs liên quan; không stage, commit, push hay đổi branch. Các file lịch sử ở bảng dưới đã có trong HEAD; không cần stage lại chỉ vì có tên trong bảng. Ba ngoại lệ ở `.gitignore` tiếp tục chỉ cho ba CSV tổng hợp hiện có; không thêm ngoại lệ cho XLSX, evidence hay runs. Bảng số liệu cập nhật nằm trong Markdown thay vì thêm file CSV riêng vào Git.
+
+Dùng Windows CMD tại root project:
+
+```bat
+git add -- pyproject.toml configs/ablation.yaml configs/timeseries.yaml ^
+ scripts/ablation_annotations.py scripts/ablation_evaluate.py scripts/analyze_ablation.py scripts/run_ablation.py ^
+ tests/test_ablation.py tests/test_ablation_annotations.py tests/test_ablation_followup.py ^
+ docs/ablation_input_audit.md docs/ablation_plan.md docs/ablation_results.md docs/ablation_report_en.md ^
+ docs/experiment_status.md docs/ablation_handoffs.md docs/ablation_git_handoff.md
+```
+
+Không đưa `D:\person3-ablation`, bất kỳ outputs nhãn/episode/evidence, dữ liệu, `.venv`, cache, tài liệu bài báo `.tex` hay tệp báo cáo chung lên Git. Không dùng `git add .`.
+
+## Lịch sử: allowlist của đợt ZIP (không phải danh sách thay đổi hiện tại)
 
 Workspace là ZIP: `git status --short` báo không có repository. Không xác minh được diff với upstream; trạng thái dưới đây dựa trên các file phần Người 3 đã tạo/chỉnh trong hai đợt. Không clone, init, stage, commit hay push tại đây. Đường dẫn bên dưới tính từ root project.
 

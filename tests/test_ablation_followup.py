@@ -1,5 +1,6 @@
 """Parameter plumbing, provenance, and cause-analysis regression checks."""
 import copy
+import math
 from pathlib import Path
 import sys
 import tempfile
@@ -10,17 +11,24 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from ablation_config import resolve
+from ablation_config import resolve, TREND
 from analyze_ablation import gate_states, ranking_changes, transitions
-from run_ablation import INPUTS, RAW_PHASE4, load_panels, read, require_same, select_inputs
+from run_ablation import INPUTS, RAW_PHASE4, eligibility, load_panels, read, require_same, select_inputs
+from vn_news_trends.config import load_yaml_config
 from vn_news_trends.trends.catalog_builder import detect_event_branch_trends
 
 
 class ConfigTest(unittest.TestCase):
     def test_alpha_reaches_detector_and_other_signals_stay(self):
         # A 3-article day at lambda=.3 has surprise between 2 and 3.
-        strict, default = resolve(ROOT)
-        liberal, override = resolve(ROOT, cli=['trend_detection.poisson_surprise.alpha=0.01'])
+        fixture = ['trend_detection.kleinberg.s=2.5', 'trend_detection.kleinberg.gamma=1',
+                   'trend_detection.poisson_surprise.min_expected_lambda=0.05',
+                   'trend_detection.trend_criteria.min_lift_ratio=2.5',
+                   'trend_detection.trend_criteria.min_daily_articles=3',
+                   'trend_detection.trend_criteria.min_daily_volume_share=0.0075',
+                   'trend_detection.trend_criteria.min_event_sources=2']
+        strict, default = resolve(ROOT, cli=fixture+['trend_detection.poisson_surprise.alpha=0.001'])
+        liberal, override = resolve(ROOT, cli=fixture+['trend_detection.poisson_surprise.alpha=0.01'])
         self.assertEqual(default['surprise_threshold'], 3)
         self.assertEqual(override['surprise_threshold'], 2)
         self.assertGreater(strict.surprise_threshold, liberal.surprise_threshold)
@@ -43,7 +51,8 @@ class ConfigTest(unittest.TestCase):
             p = Path(tmp)/'handoff.yaml'
             p.write_text('trend_detection:\n  poisson_surprise:\n    alpha: 0.01\n  kleinberg:\n    s: 3.0\n')
             params, spec = resolve(ROOT, p, ['trend_detection.poisson_surprise.alpha=0.005'])
-            self.assertEqual((params.alpha, params.kleinberg_s, params.min_lift_ratio), (.005, 3, 2.5))
+            self.assertEqual((params.alpha, params.kleinberg_s), (.005, 3))
+            self.assertEqual(params.min_lift_ratio, resolve(ROOT)[0].min_lift_ratio)
             self.assertEqual(len(spec['overrides']), 3)
             for cli in (['trend_detection.poisson_surprise.alpha=1'], ['trend_detection.poisson_surprise.alpha=.nan'],
                         ['trend_detection.poisson_surprise.surprise_threshold=3'],
@@ -72,6 +81,29 @@ class ConfigTest(unittest.TestCase):
             modified[dimension]['edited'] = 'yes'
             with self.subTest(dimension=dimension), self.assertRaisesRegex(ValueError, dimension):
                 require_same(saved, modified)
+
+    def test_resolver_uses_declared_defaults(self):
+        p, spec = resolve(ROOT)
+        raw = load_yaml_config('trend_detection')
+        for key, (field, *_) in TREND.items():
+            section, entry = key.split('.')
+            self.assertEqual(getattr(p, field), raw[section][entry])
+        self.assertEqual(spec['surprise_threshold'], -math.log10(raw['poisson_surprise']['alpha']))
+
+    def test_eligibility_policy(self):
+        ref = read(ROOT/'configs/ablation_reference.json')
+        res = copy.deepcopy(ref)
+        res['trend_definition']['min_daily_articles'] = 2
+        with self.assertRaisesRegex(ValueError, 'explicit'):
+            eligibility(res, ref, None)
+        fixed = eligibility(res, ref, 'fixed-cohort')
+        self.assertEqual(fixed['can_exclude_daily_eligible_series'], {'min_term_total_articles': 15, 'min_term_max_daily': 3})
+        with self.assertRaisesRegex(ValueError, 'incompatible'):
+            eligibility(res, ref, 'end-to-end')
+        res['timeseries'].update(min_term_total_articles=2, min_term_max_daily=2)
+        self.assertEqual(eligibility(res, ref, 'end-to-end')['can_exclude_daily_eligible_series'], {})
+        with self.assertRaisesRegex(ValueError, 'Fixed cohort'):
+            eligibility(res, ref, 'fixed-cohort')
 
     def test_phase4_requires_rebuild_and_supplies_resolved_values(self):
         _, resolved = resolve(ROOT, cli=['timeseries.baseline_window_days=7', 'timeseries.cold_start_prior_share=0.004'])

@@ -1,5 +1,29 @@
 # Trạng thái thực nghiệm — Người 3
 
+## Hiện hành: Phase 7 XLSX
+
+- [x] Nhánh `ablation/person3` tại `4c79af9`, đã fetch chỉ để kiểm kê. Run `person3-final` nguyên trạng. Đã kiểm 7/7 biến thể và dựng lại phân tích ngoại tuyến từ artifact, không chạy detector toàn tập.
+- [x] Đánh giá XLSX mới: 157/160 nhãn được dùng lại; Top-100 hợp còn 63 episode. Thư mục kết quả `D:\person3-ablation\phase7-verified`, phân tích `D:\person3-ablation\causes-xlsx`, audit `D:\person3-ablation\input-audit.json`. Ổ workspace gần đầy, nên đặt đầu ra mới trên D:.
+- [x] Smoke `D:\person3-ablation\detector\smoke` chạy đủ bảy biến thể, `full` 44 ngày burst/23 episode, `no_gap_bridge` cùng 44 ngày/25 episode; `full` đối chiếu conjunction gốc trong smoke. Đây không phải số liệu thay cho run đóng băng.
+- [x] Round-trip với bản v2 để trống qua `--supplemental-labels` + `--batch-manifest` không thêm nhãn, vẫn còn 63. Legacy CSV không có v2 manifest không dùng được; cần chấm lại bằng bằng chứng được version hóa. Chỉ gửi CSV mù cho người chấm; họ giữ nguyên toàn bộ cột bằng chứng, sửa `label_final` và `note` trên bản sao. Dùng đúng workbook/batch/manifest và code phát hành batch. Nếu nguồn hoặc bằng chứng đổi, phát hành batch mới. Không gửi mapping hay manifest chứa khóa event cho người chấm.
+- [x] Regression: 15 test ablation đạt; Phase 4 (3), Phase 5 (3), Phase 6 (2), Phase 7 (2) và pipeline regressions (3) đều đạt. Full discovery: 71 tests reported, 1 skip do thiếu `event_daily.parquet` legacy, 1 error do thiếu dependency tùy chọn `streamlit` (dashboard headless render); không xác nhận test dashboard đó. Log: `D:\person3-ablation\tests.log`.
+- [ ] Chấm 63 episode; N7 xử lý riêng 2 bất đồng ngoài Top-K. Chưa có Precision@K đầy đủ. Bàn giao Người 2/5/6 xem `ablation_handoffs.md`; không ghép reranker/NB.
+
+```bat
+.venv\Scripts\python.exe -m pip install -e ".[ablation]"
+.venv\Scripts\python.exe scripts\run_ablation.py --run-id person3-final --evaluate-only --evaluation-out D:\person3-ablation\phase7-next
+.venv\Scripts\python.exe scripts\run_ablation.py --run-id person3-final --evaluate-only --evaluation-out D:\person3-ablation\phase7-reviewed --supplemental-labels D:\person3-ablation\review_completed.csv --batch-manifest D:\person3-ablation\phase7-verified\review_batch_manifest_private.json
+.venv\Scripts\python.exe scripts\analyze_ablation.py --run results\ablation\person3-final --out D:\person3-ablation\causes-next
+.venv\Scripts\python.exe scripts\run_ablation.py --runs-root D:\person3-ablation\detector --run-id person3-smoke-next --smoke
+.venv\Scripts\python.exe scripts\run_ablation.py --runs-root D:\person3-ablation\detector --run-id person3-detector-next
+```
+
+`--phase7-xlsx` chỉ định đường dẫn khi có nhiều bản. Detector nay chỉ ghi detector; đánh giá chạy riêng. Với chạy detector ngoài workspace, truyền `--runs-root` tương ứng khi đánh giá. Thư mục mới cho mỗi cấu hình; các lệnh không ghi vào run nguồn.
+
+**Cohort Người 2.** Đổi ngưỡng count hoặc eligibility bắt buộc `--cohort`. `fixed-cohort` kiểm hash panel/assignments tham chiếu, cấm đổi sàn Phase 4 và tail; rebuild window/kappa/prior phải giữ nguyên khóa/mask. Ví dụ dùng `--cohort fixed-cohort --set trend_detection.trend_criteria.min_daily_articles=2`; term vẫn bị prefilter ở max daily=3, tổng=15. `end-to-end` luôn dựng lại Phase 4; chỉ chấp nhận các sàn event-total, term-total, term-max-daily ≤ floor count, kiểm thiếu nguồn, không mở rộng vocabulary Phase 3 hay thay routine/mask. Scope, sàn xung đột và giới hạn upstream được lưu trong `resolved_config.json`. Nhánh A cố định trong một run, không bảo đảm là A cũ nếu đổi tham số.
+
+## Lịch sử trước XLSX (lệnh đánh giá CSV cũ đã hết hiệu lực)
+
 - [x] Khảo sát ban đầu: ZIP không có `.git`; dữ liệu nằm ngay `data/`; có panel, baseline, hai bản CSV Phase 7 và manifest mẫu gốc. Báo cáo chung ở `reports/final_report/main.tex`, chưa sửa.
 - [x] Đọc luồng Phase 4–7 và ghi thiết kế trong `ablation_plan.md`, chốt K trước khi xem kết quả ablation.
 - [x] Tạo `.venv` Python 3.13 từ dependencies `pyproject.toml` (không thay đổi Python toàn hệ thống); runner và kiểm thử gate/segmentation đã triển khai.

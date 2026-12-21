@@ -76,6 +76,28 @@ def file_record(p):
     return {"path": str(p), "bytes": p.stat().st_size, "sha256": sha(p)}
 
 
+FILTERS = ('min_event_total_articles', 'min_term_total_articles', 'min_term_max_daily')
+
+
+def eligibility(resolved, reference, scope):
+    ts, original = resolved['timeseries'], reference['timeseries']
+    count = resolved['trend_definition']['min_daily_articles']
+    changed = count != reference['trend_definition']['min_daily_articles'] or any(ts[k] != original[k] for k in FILTERS)
+    if changed and not scope:
+        raise ValueError('Count/Phase 4 eligibility change requires explicit --cohort fixed-cohort or end-to-end')
+    scope = scope or 'fixed-cohort'
+    blockers = {k: ts[k] for k in FILTERS if ts[k] > count}
+    if scope == 'fixed-cohort' and any(ts[k] != original[k] for k in FILTERS):
+        raise ValueError('Fixed cohort cannot change Phase 4 eligibility filters')
+    if scope == 'fixed-cohort' and ts['post_event_tail_days'] != original['post_event_tail_days']:
+        raise ValueError('Fixed cohort cannot change the panel date span')
+    if scope == 'end-to-end' and blockers:
+        raise ValueError(f'End-to-end needs explicit Phase 4 floors <= min_daily_articles={count}; incompatible: {blockers}')
+    return {'scope': scope, 'min_daily_articles': count, 'phase4_floors': {k: ts[k] for k in FILTERS},
+            'can_exclude_daily_eligible_series': blockers,
+            'scope_limit': 'Phase 4 onward; upstream routine flags, assignments and Phase 3 term vocabulary remain fixed'}
+
+
 def select_inputs(paths, resolved, reference, smoke):
     anchor = reference["inputs_sha256"]
     def matches(k):
@@ -85,8 +107,13 @@ def select_inputs(paths, resolved, reference, smoke):
     phase4 = ROOT / "src/vn_news_trends/timeseries"
     source_matches = all(hashlib.sha256((phase4 / k).read_bytes().replace(b"\r\n", b"\n")).hexdigest() == h
                          for k, h in reference["phase4_code_sha256"].items())
-    frozen = source_matches and resolved["timeseries"] == reference["timeseries"] and all(matches(k) for k in INPUTS)
-    dependencies = INPUTS if frozen else RAW_PHASE4
+    scope = resolved.get('eligibility', {}).get('scope')
+    if scope == 'fixed-cohort' and not all(matches(k) for k in INPUTS):
+        raise ValueError('Fixed cohort requires the verified reference panels and assignments')
+    frozen = (scope != 'end-to-end' and source_matches and resolved['timeseries'] == reference['timeseries']
+              and all(matches(k) for k in INPUTS))
+    dependencies = (INPUTS if frozen else
+                    (*RAW_PHASE4, *INPUTS[:3]) if scope == 'fixed-cohort' else RAW_PHASE4)
     missing = [f"{k}: {paths[k]}" for k in dependencies if not paths[k].is_file()]
     if missing:
         raise ValueError("Unverified/changed Phase 4 panels require rebuilding from source; missing " + "; ".join(missing))
@@ -250,6 +277,15 @@ def detect(out, paths, cfg, params, resolved, args):
     if not pending:
         return
     corp, ev, terms = load_panels(paths, resolved, frozen)
+    if not frozen and resolved['eligibility']['scope'] == 'fixed-cohort':
+        for key, rebuilt, columns in [('corpus_daily_ts', corp, ['date', 'is_valid_corpus_day']),
+                                     ('event_daily_ts', ev, [*EVENT_KEY, 'is_valid_corpus_day']),
+                                     ('term_entity_daily_ts', terms, [*TERM_KEY, 'is_valid_corpus_day'])]:
+            original = pd.read_parquet(paths[key], columns=columns)
+            try:
+                compare(rebuilt[columns], original, columns)
+            except AssertionError as exc:
+                raise ValueError(f'Phase 4 rebuild changed fixed-cohort keys or coverage in {key}') from exc
     meta = pd.read_parquet(paths["events"], columns=["event_id", "name", "category"])
     ae = pd.read_parquet(paths["article_events"], columns=["article_id", "event_id"])
     flags = pd.read_parquet(paths["article_routine_flags"], columns=["article_id", "is_routine"])
@@ -309,44 +345,47 @@ def detect(out, paths, cfg, params, resolved, args):
 
 
 def main():
-    cfg = load_yaml_config("ablation")
     p = argparse.ArgumentParser(description=__doc__)
-    if cfg.get("variants") != VARIANTS:
-        p.error("configs/ablation.yaml variants must match the seven predefined one-condition ablations")
     p.add_argument("--run-id", required=True)
+    p.add_argument('--runs-root', type=Path, default=ROOT / 'results/ablation', help='Parent directory containing detector runs')
     p.add_argument("--data-root", type=Path)
     p.add_argument("--experiment-config", type=Path)
     p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
-    p.add_argument("--variant", action="append", choices=cfg["variants"])
+    p.add_argument("--variant", action="append", choices=VARIANTS)
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--evaluate-only", action="store_true")
     p.add_argument("--supplemental-labels", type=Path)
+    p.add_argument("--batch-manifest", type=Path)
+    p.add_argument("--phase7-xlsx", type=Path)
+    p.add_argument("--cohort", choices=['fixed-cohort', 'end-to-end'])
     p.add_argument("--evaluation-out", type=Path, help="Separate output directory for --evaluate-only")
     args = p.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", args.run_id):
         p.error("Invalid --run-id")
-    out = ROOT / "results/ablation" / args.run_id
+    out = args.runs_root.resolve() / args.run_id
     paths = paths_for(args.data_root)
     try:
         if args.evaluate_only:
-            if args.experiment_config or args.set or args.variant or not args.evaluation_out:
+            if args.experiment_config or args.set or args.variant or args.cohort or not args.evaluation_out:
                 p.error("--evaluate-only requires --evaluation-out, and reads stored config (no overrides/variants)")
             dest = args.evaluation_out.resolve()
             if dest == out.resolve() or out.resolve() in dest.parents:
                 p.error("--evaluation-out must be outside the source run")
+            from ablation_evaluate import evaluate
+            evaluate(out, paths, args.supplemental_labels, dest, args.phase7_xlsx, args.batch_manifest)
         else:
-            if args.evaluation_out or args.supplemental_labels:
+            if args.evaluation_out or args.supplemental_labels or args.phase7_xlsx or args.batch_manifest:
                 p.error("evaluation output/labels require --evaluate-only")
+            cfg = load_yaml_config('ablation')
+            if cfg.get('variants') != VARIANTS:
+                p.error('configs/ablation.yaml variants must match the seven predefined one-condition ablations')
             td, resolved = resolve(ROOT, args.experiment_config, args.set)
+            resolved['eligibility'] = eligibility(resolved, read(ROOT / 'configs/ablation_reference.json'), args.cohort)
             out.mkdir(parents=True, exist_ok=True)
             detect(out, paths, cfg, td, resolved, args)
-            dest = out
     except (ValueError, OSError) as exc:
         p.exit(2, f"Run refused: {exc}\n")
-    if not read(out / "manifest.json")["smoke"]:
-        from ablation_evaluate import evaluate
-        evaluate(out, paths, args.supplemental_labels, dest)
 
 
 if __name__ == "__main__":

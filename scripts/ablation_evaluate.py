@@ -1,12 +1,12 @@
 """Offline scoring and blinded annotation export for saved ablation runs."""
 from collections import defaultdict
-import hashlib
 import math
 from pathlib import Path
 
 import pandas as pd
 
-from run_ablation import EP_KEY, csv, read, save, sha, verified_variant
+import ablation_annotations as ann
+from run_ablation import EP_KEY, ROOT, csv, file_record, read, save, sha, verified_variant
 
 KEY = EP_KEY[1:]
 EVIDENCE = ["peak_date", "duration_days", "total_burst_articles", "peak_daily_articles", "n_sources", "burst_weight"]
@@ -20,62 +20,107 @@ def binary(value):
     return int(value) if value in ("0", "1") else None
 
 
-def historical_labels(out, paths, cfg):
+def article_groups(paths, ids):
+    ae = pd.read_parquet(paths['article_events'], columns=['article_id', 'event_id', 'match_score'])
+    ae = ae[ae.event_id.isin(ids)]
+    flags = pd.read_parquet(paths['article_routine_flags'], columns=['article_id', 'is_routine'])
+    ae = ae.merge(flags, on='article_id', how='left', validate='one_to_one')
+    if ae.is_routine.isna().any():
+        raise ValueError('Routine flag missing for a review article')
+    ae = ae.loc[~ae.is_routine]
+    arts = pd.read_parquet(paths['articles_clean'], columns=['article_id', 'date', 'source', 'title', 'url'])
+    joined = ae.merge(arts, on='article_id', how='left', validate='one_to_one', indicator=True)
+    if joined['_merge'].ne('both').any():
+        raise ValueError('Missing articles_clean row for a review article')
+    joined['date'] = pd.to_datetime(joined.date).dt.strftime('%Y-%m-%d')
+    return dict(tuple(joined.groupby('event_id', sort=False)))
+
+
+def original_evidence(articles, key):
+    eid, start, end = key
+    g = articles[eid]
+    g = g[g.date.between(start, end)].sort_values(['date', 'match_score'], ascending=[True, False])
+    g = g.drop_duplicates('title').head(8)
+    return (' || '.join(f'[{r.date} | {r.source}] {str(r.title).strip()}' for r in g.itertuples()),
+            ' | '.join(str(u).strip() for u in g.url.head(3) if pd.notna(u)))
+
+
+def historical_labels(out, paths, source, run, dependency_records):
     template = paths["annotations_dir"] / "trend_precision_samples/phase7_trend_precision_160.csv"
-    source = paths["processed_dir"].parent / cfg["label_export"]
     snapshot = template.with_suffix(".manifest.json")
     frozen = paths["trend_catalog"]
-    if not all(p.is_file() for p in (template, source, snapshot, frozen)):
-        save(out / "label_audit.json", {"status": "missing_sources", "missing": [str(p) for p in (template, source, snapshot, frozen) if not p.is_file()]})
-        return {}, None
-    old, labels = csv(template).rename(columns={"event_id": "object_id"}), csv(source).rename(columns={"event_id": "object_id"})
-    digest = sha(frozen)
+    sources = {p.name: file_record(p) for p in (source, template, snapshot, frozen)}
+    old = ann.validate([ann.normalize(r) for r in csv(template).to_dict('records')])
+    labels, parsing = ann.load_workbook(source)
+    manifest = read(snapshot)
+    digest = sources[frozen.name]['sha256']
     cat = pd.read_parquet(frozen).query("branch == 'event'")
+    if cat.duplicated(KEY).any():
+        raise ValueError('Duplicate frozen catalog episode keys')
     ref = {k: row for k, row in zip(keys(cat), cat.to_dict("records"))}
-    if old.duplicated(KEY).any() or labels.duplicated(KEY).any():
-        raise ValueError("Duplicate historical label content keys")
-    original = {k: row for k, row in zip(keys(old), old.to_dict("records"))}
-    verified = digest == read(snapshot)["catalog_sha256"] and len(old) == read(snapshot)["samples"]
-    stats = {"status": "checked", "snapshot_hash_matches": verified, "rows": len(labels),
-             "sources": {str(p): sha(p) for p in (source, template, snapshot, frozen)},
+    original = dict(zip(old.sample_order, old.to_dict('records')))
+    if len(labels) != len(old) or len(old) != manifest['samples'] or digest != manifest['catalog_sha256']:
+        raise ValueError('Workbook/template/snapshot manifest count or catalog hash mismatch')
+    articles = article_groups(paths, set(old.object_id))
+    reusable = digest == run['inputs'].get('trend_catalog', {}).get('sha256')
+    rank_checked = tuple(keys(old.head(100))) == tuple(keys(cat.head(100)))
+    stats = {"status": "checked", "snapshot_hash_matches": True, "run_eligible_for_reuse": reusable,
+             "template_top100_order_matches_snapshot": rank_checked, "rows": len(labels), **parsing,
+             "sources": sources, 'evidence_sources': dependency_records,
+             'articles_clean_status': 'current hash; original snapshot hash not available; sampled titles/URLs reconstructed',
+             'raw_primary_top': {k: int(labels.label_primary.head(k).eq('1').sum()) for k in (25, 50, 100)},
              "label_values": {col: labels[col].value_counts().to_dict() if col in labels else None
                               for col in ("label_primary", "label_secondary", "label_final")},
              "primary_ungraded": int(labels.label_primary.eq("").sum()),
-             "secondary_assigned": int(labels.secondary_annotator.ne("").sum()),
-             "secondary_assigned_without_binary": int((labels.secondary_annotator.ne("") & ~labels.label_secondary.isin(["0", "1"])).sum()),
-             "dual_binary": 0, "disagreements": 0, "unresolved_disagreements": 0, "verified_content": 0,
-             "identity_matches": 0, "evidence_mismatches": 0}
+             "dual_binary": 0, "disagreements": 0, "unresolved_disagreements": 0,
+             "verified_content": 0, "mismatches": [], 'verified_display_conversions': []}
     result, rows = {}, []
     for k, row in zip(keys(labels), labels.to_dict("records")):
-        a, b, f = (binary(row.get("label_" + field)) for field in ("primary", "secondary", "final"))
+        a, b = (binary(row[field]) for field in ann.LABELS[:2])
         dual = a is not None and b is not None
         conflict = dual and a != b
-        unresolved = conflict and f is None
+        y, resolution = ann.judgment(row)
         stats["dual_binary"] += dual
         stats["disagreements"] += conflict
-        stats["unresolved_disagreements"] += unresolved
-        base, tpl = ref.get(k), original.get(k)
-        identity = bool(verified and base and tpl and row["peak_date"] == tpl["peak_date"] == base["peak_date"]
-                        and all(float(row[c]) == float(tpl[c]) == float(base[c]) for c in EVIDENCE[1:-1])
-                        and float(row["burst_weight"]) == float(tpl["burst_weight"])
-                        and math.isclose(float(tpl["burst_weight"]), float(base["burst_weight"]), rel_tol=0, abs_tol=0.000500000001))
-        same = identity and all(row[c] == tpl[c] for c in ("sample_article_titles", "sample_urls"))
-        stats["identity_matches"] += identity
-        stats["evidence_mismatches"] += identity and not same
+        stats["unresolved_disagreements"] += conflict and y is None
+        base, tpl = ref.get(k), original[row['sample_order']]
+        differences = [c for c in (*KEY, 'sample_pool', 'year', *EVIDENCE[:-1], *ann.TEXT_EVIDENCE)
+                       if row[c] != tpl[c]]
+        converted = []
+        if ('event_name' in differences and row['event_name_quote_prefix']
+                and "'" + row['event_name'] == tpl['event_name']):
+            differences.remove('event_name')
+            converted.append('Excel quote-prefix')
+        if row['burst_weight'] != tpl['burst_weight']:
+            if row['weight_dot_grouped'] and ann.number(row['weight_dot_grouped']) == tpl['burst_weight']:
+                converted.append('Excel dot grouping')
+            else:
+                differences.append('burst_weight')
+        if (base is None or tpl['peak_date'] != base['peak_date'] or
+                any(float(tpl[c]) != float(base[c]) for c in EVIDENCE[1:-1]) or
+                not math.isclose(float(tpl['burst_weight']), float(base['burst_weight']), rel_tol=0, abs_tol=0.000500000001)
+                or tpl['event_name'] != base['name'] or int(tpl['year']) != int(base['year'])):
+            differences.append('catalog_snapshot')
+        if k[0] not in articles or original_evidence(articles, k) != tuple(tpl[c] for c in ann.TEXT_EVIDENCE[-2:]):
+            differences.append('reconstructed_titles_or_urls')
+        same = not differences
+        if converted and 'catalog_snapshot' not in differences:
+            stats['verified_display_conversions'].append({'sample_order': int(row['sample_order']), 'rules': converted})
         stats["verified_content"] += same
-        # Explicit CHUA_RO in a final column is not a binary adjudication.
-        final_token = row.get("label_final", "")
-        y = f if f is not None else (a if not unresolved and not final_token else None)
-        if same and y is not None:
-            result[k] = (y, tuple(base[c] for c in EVIDENCE))
+        if differences:
+            stats['mismatches'].append({'sample_order': int(row['sample_order']), 'fields': differences})
+        if reusable:
+            fields = tuple(base[c] for c in (*EVIDENCE, 'name')) if base else None
+            result[k] = (y if same else None, fields, resolution if same else 'evidence_mismatch')
         rows.append(dict(zip(KEY, k), source_row=int(row["sample_order"]),
                          trend_id_audit_only=row["trend_id"], label_primary=row["label_primary"],
                          label_secondary=row["label_secondary"], label_final_source=row.get("label_final", ""),
-                         usable_label=y if same else None, verified_content=same, unresolved_disagreement=unresolved))
-    stats["usable_labels"] = len(result)
+                         usable_label=y if same and reusable else None, verified_content=same,
+                         resolution=resolution, mismatch_fields='|'.join(differences)))
+    stats["usable_labels"] = sum(y is not None for y, _, _ in result.values())
     save(out / "label_audit.json", stats)
     pd.DataFrame(rows).to_csv(out / "verified_historical_labels.csv", index=False, encoding="utf-8-sig")
-    return result, digest
+    return result, stats
 
 
 def components(base, alt):
@@ -112,68 +157,87 @@ def overlap(a, b):
 
 
 def review_id(k, fingerprint):
-    return hashlib.sha256(repr((fingerprint, k)).encode()).hexdigest()[:24]
+    return ann.digest([fingerprint, k])[:24]
 
 
-def evaluate(source, paths, supplemental, out):
+def evaluate(source, paths, supplemental, out, workbook=None, batch_manifest=None):
+    source, out = source.resolve(), out.resolve()
+    if out == source or source in out.parents or out.exists():
+        raise ValueError('Evaluation requires a new directory outside the detector run')
     run = read(source / "manifest.json")
     cfg = run["config"]
-    # Recheck evidence dependencies and reject against changed article assignments.
+    if run.get('smoke'):
+        raise ValueError('Smoke outputs are not eligible for Phase 7 evaluation')
+    if workbook is None:
+        data_root = paths['annotations_dir'].parent
+        preferred = paths['annotations_dir'] / ann.WORKBOOK
+        matches = [preferred] if preferred.is_file() else sorted(data_root.rglob(ann.WORKBOOK))
+        if not matches:
+            matches = sorted(p for p in ROOT.glob('**/' + ann.WORKBOOK)
+                             if not {'.git', '.venv', 'results'} & set(p.relative_to(ROOT).parts))
+        if len(matches) != 1:
+            raise ValueError(f'Expected one {ann.WORKBOOK}; pass --phase7-xlsx explicitly; found {len(matches)}')
+        workbook = matches[0]
+    if workbook.suffix.lower() != '.xlsx' or not workbook.is_file():
+        raise ValueError('An existing Phase 7 .xlsx is required (no CSV fallback)')
+    if bool(supplemental) != bool(batch_manifest):
+        raise ValueError('Legacy supplemental provenance unverified: supply a v2 --batch-manifest and its completed CSV; otherwise re-review')
+    dependencies = {k: file_record(paths[k]) for k in ('articles_clean', 'article_events', 'article_routine_flags')}
     for k in ("article_events", "article_routine_flags"):
-        if sha(paths[k]) != run["inputs"].get(k, {}).get("sha256"):
+        if dependencies[k]['sha256'] != run["inputs"].get(k, {}).get("sha256"):
             raise ValueError(f"Review dependency changed: {k}; restore the run's input")
-    out.mkdir(parents=True, exist_ok=True)
-    history, frozen_digest = ({}, None)
-    if "trend_catalog" in run["inputs"]:
-        history, frozen_digest = historical_labels(out, paths, cfg)
-        if frozen_digest != run["inputs"]["trend_catalog"]["sha256"]:
-            history = {}
-    else:
-        save(out / "label_audit.json", {"status": "historical_labels_not_reused_on_unverified_reference"})
-    fingerprint = (run["inputs"]["event_daily_ts"]["sha256"] if run.get("schema_version") != 2
-                   else sha(source / "manifest.json"))
+    fingerprint = sha(source / 'manifest.json')
     cats, statuses = {}, {}
     for variant in cfg["variants"]:
         d = source / variant
-        if not (d / "status.json").is_file():
-            continue
-        st = read(d / "status.json")
-        if st["state"] != "complete":
-            continue
-        st = verified_variant(source, variant, run)
-        statuses[variant] = st
-        cats[variant] = pd.read_parquet(d / "trend_catalog.parquet").query("branch == 'event'")
+        statuses[variant] = verified_variant(source, variant, run)
+        whole = pd.read_parquet(d / 'trend_catalog.parquet')
+        if whole.duplicated(EP_KEY).any():
+            raise ValueError(f'Duplicate catalog keys: {variant}')
+        cats[variant] = whole.query("branch == 'event'")
+        dependencies[f'{variant}/trend_catalog'] = file_record(d / 'trend_catalog.parquet')
+    dependencies['full/bursts_event_daily'] = file_record(source / 'full/bursts_event_daily.parquet')
+    out.mkdir(parents=True, exist_ok=False)
+    history, audit = historical_labels(out, paths, workbook, run, dependencies)
     base = cats["full"]
     origin = keys(base)
     origin_set = set(origin)
     cutoff = max(cfg["episode_k"])
+    template = paths['annotations_dir'] / 'trend_precision_samples/phase7_trend_precision_160.csv'
+    sample = ann.validate([ann.normalize(r) for r in csv(template).to_dict('records')])
+    audit['template_top_membership_matches_full'] = {k: set(keys(sample.head(k))) == set(origin[:k]) for k in cfg['episode_k']}
+    audit['template_top_order_matches_full'] = {k: keys(sample.head(k)) == origin[:k] for k in cfg['episode_k']}
+    save(out / 'label_audit.json', audit)
     pool, mapping = {}, []
     for v, cat in cats.items():
         top = cat.head(cutoff)
         for i, (k, row) in enumerate(zip(keys(top), top.to_dict("records")), 1):
             historical = history.get(k)
-            y = historical[0] if historical and historical[1] == tuple(row[c] for c in EVIDENCE) else None
+            y, state = None, 'missing'
+            if historical and historical[1] == tuple(row[c] for c in (*EVIDENCE, 'name')):
+                y, state = historical[0], historical[2]
+            if y is None and state != 'missing_primary' and historical and state == 'missing':
+                state = 'episode_evidence_changed'
             rid = review_id(k, fingerprint)
             if y is None:
+                if rid in pool and (pool[rid][0] != k or pool[rid][1]['name'] != row['name']):
+                    raise ValueError(f'Incompatible displayed evidence for episode {k}')
                 pool[rid] = (k, row)
-            mapping.append(dict(variant=v, rank=i, review_id=rid, historical_label=y, **dict(zip(KEY, k))))
+            mapping.append(dict(variant=v, rank=i, review_id=rid, historical_label=y, status=state, **dict(zip(KEY, k))))
 
+    batch, batch_spec = make_batch(source, paths, pool, cfg['batch_seed'], dependencies, fingerprint)
     added_labels = {}
     if supplemental:
-        supplied = csv(supplemental)
-        if supplied.review_id.duplicated().any():
-            raise ValueError("Duplicate review_id in supplemental labels")
-        unknown = set(supplied.review_id) - set(pool)
-        if unknown or not supplied.label_final.isin(["", "0", "1", "CHUA_RO"]).all():
-            raise ValueError("Unknown review_id or invalid label_final in supplemental labels")
-        added_labels = {r: binary(y) for r, y in zip(supplied.review_id, supplied.label_final)}
-    save(out / "evaluation_manifest.json", {"source_manifest_sha256": sha(source / "manifest.json"),
-          "supplemental_labels": str(supplemental.resolve()) if supplemental else None,
-          "supplemental_sha256": sha(supplemental) if supplemental else None, "evaluation_code_sha256": sha(Path(__file__))})
-    mapdf = pd.DataFrame(mapping, columns=["variant", "rank", "review_id", "historical_label", *KEY])
-    mapdf["evaluation_label"] = mapdf.historical_label.fillna(mapdf.review_id.map(added_labels))
+        added_labels = import_supplemental(csv(supplemental), read(batch_manifest), batch_spec)
+    mapdf = pd.DataFrame(mapping, columns=["variant", "rank", "review_id", "historical_label", 'status', *KEY])
+    supplied = mapdf.review_id.map(added_labels)
+    mapdf["evaluation_label"] = mapdf.historical_label.fillna(supplied.map(binary))
+    mapdf.loc[supplied.eq('CHUA_RO') & mapdf.historical_label.isna(), 'status'] = 'unclear'
+    remaining = set(mapdf.loc[mapdf.evaluation_label.isna(), 'review_id']) & set(pool)
     mapdf.to_csv(out / "review_mapping_private.csv", index=False, encoding="utf-8-sig")
-    make_batch(source, out, paths, pool, cfg["batch_seed"])
+    batch.to_csv(out / 'review_batch_blind.csv', index=False, encoding='utf-8-sig')
+    save(out / 'review_batch_manifest_private.json', batch_spec)
+    mapdf.loc[mapdf.review_id.isin(remaining)].to_csv(out / 'remaining_private.csv', index=False, encoding='utf-8-sig')
 
     rows, edges, examples = [], [], []
     for v, cat in cats.items():
@@ -206,7 +270,12 @@ def evaluate(source, paths, supplemental, out):
                 row[f"episode_top{k}_{metric}"] = value
             subset = mapdf[mapdf.variant.eq(v)].head(k)
             scores = pd.to_numeric(subset.evaluation_label).dropna()
+            pending = subset.loc[subset.evaluation_label.isna(), 'status']
+            unresolved = pending.isin({'unclear', 'disagreement', 'evidence_mismatch', 'episode_evidence_changed'}).sum()
             row.update({f"top{k}_available": len(subset), f"top{k}_labeled": len(scores),
+                        f"top{k}_reused": int(subset.historical_label.notna().sum()),
+                        f"top{k}_positive": int(scores.eq(1).sum()), f"top{k}_negative": int(scores.eq(0).sum()),
+                        f"top{k}_unresolved": int(unresolved), f"top{k}_missing": int(len(pending) - unresolved),
                         f"top{k}_label_coverage": len(scores) / k,
                         f"top{k}_precision_on_labeled_subset": scores.mean() if len(scores) else None,
                         f"precision_at_{k}": scores.mean() if len(scores) == k else None})
@@ -216,25 +285,46 @@ def evaluate(source, paths, supplemental, out):
     pd.DataFrame(rows).to_csv(out / "summary.csv", index=False)
     pd.DataFrame(edges, columns=["variant", "object_id", "kind", "full", "variant_intervals"]).to_csv(out / "episode_changes.csv", index=False)
     pd.DataFrame(examples).to_csv(out / "disagreement_examples.csv", index=False, encoding="utf-8-sig")
-    print(f"Evaluation: {len(rows)} variants; {len(pool)} unique episodes without reusable historical labels.", flush=True)
+    save(out / 'evaluation_manifest.json', {
+        'detector': {'source_run': source.name, 'manifest_sha256': fingerprint,
+                     'status_sha256': {v: sha(source / v / 'status.json') for v in cats}},
+        'evaluation': {'code': {'ablation_evaluate.py': sha(Path(__file__)),
+                                'run_ablation.py': sha(Path(__file__).with_name('run_ablation.py'))},
+                       'missing_label_union': len(remaining), 'cutoffs': cfg['episode_k']},
+        'annotation': {'workbook_sha256': audit['sources'][workbook.name]['sha256'],
+                       'batch_id': batch_spec['batch_id'], 'supplemental': file_record(supplemental) if supplemental else None,
+                       'input_batch_manifest': file_record(batch_manifest) if batch_manifest else None},
+        'outputs_sha256': {p.name: sha(p) for p in sorted(out.iterdir()) if p.is_file()}})
+    print(f"Evaluation: {len(rows)} variants; {len(remaining)} unique episodes still without usable labels.", flush=True)
 
 
-def make_batch(run, out, paths, pool, seed):
-    cols = ["review_id", "event_name", "onset_date", "end_date", "daily_evidence",
-            "article_titles_and_urls", "label_final", "note"]
+DISPLAY = ['event_name', 'onset_date', 'end_date', 'daily_evidence', 'article_titles_and_urls']
+BATCH_COLUMNS = ['batch_id', 'review_id', 'evidence_sha256', *DISPLAY, 'label_final', 'note']
+
+
+def import_supplemental(frame, supplied_manifest, expected):
+    if supplied_manifest.get('schema_version') != 2 or supplied_manifest != expected:
+        raise ValueError('Unverified or different review batch; restore its exact evidence or issue a new blinded batch')
+    if set(frame.columns) != set(BATCH_COLUMNS) or frame.review_id.duplicated().any():
+        raise ValueError('Supplemental schema/duplicate IDs invalid (legacy CSV is unverified)')
+    labels = {}
+    for row in frame.to_dict('records'):
+        r = expected['items'].get(row['review_id'])
+        if (not r or row['batch_id'] != expected['batch_id'] or row['evidence_sha256'] != r['evidence_sha256']
+                or ann.digest([r['key'], [ann.text(row[c]) for c in DISPLAY]]) != r['evidence_sha256']):
+            raise ValueError(f"Review identity or displayed evidence changed: {row['review_id']}")
+        labels[row['review_id']] = ann.label(row['label_final'])
+    return labels
+
+
+def make_batch(run, paths, pool, seed, dependencies, source_hash):
+    cols = ['review_id', *DISPLAY]
     rows = []
     if pool:
         ids = {k[0] for k, _ in pool.values()}
         daily = pd.read_parquet(run / "full/bursts_event_daily.parquet")
         daily = {eid: g for eid, g in daily[daily.event_id.isin(ids)].groupby("event_id")}
-        ae = pd.read_parquet(paths["article_events"], columns=["article_id", "event_id"])
-        ae = ae[ae.event_id.isin(ids)]
-        flags = pd.read_parquet(paths["article_routine_flags"], columns=["article_id", "is_routine"])
-        ae = ae.merge(flags[~flags.is_routine][["article_id"]], on="article_id")
-        articles = pd.read_parquet(paths["articles_clean"], columns=["article_id", "date", "source", "title", "url"])
-        articles = ae.merge(articles, on="article_id")
-        articles["date"] = pd.to_datetime(articles.date).dt.strftime("%Y-%m-%d")
-        groups = dict(tuple(articles.sort_values(["date", "source", "article_id"]).groupby("event_id")))
+        groups = article_groups(paths, ids)
         for rid, ((eid, start, end), r) in sorted(pool.items()):
             d = daily[eid]
             # Window includes up to three observed calendar days of context on either side.
@@ -244,9 +334,21 @@ def make_batch(run, out, paths, pool, seed):
             evidence = "\n".join(f"{x.date}: {x.article_count:g} articles / baseline {x.expected_baseline:.3g}"
                                  if x.is_valid_corpus_day else f"{x.date}: MASKED" for x in d.itertuples())
             a = groups[eid]
-            a = a[a.date.between(start, end)]
+            a = a[a.date.between(start, end)].sort_values(['date', 'source', 'article_id'])
             titles = "\n".join(f"{x.date} | {x.source} | {x.title} | {x.url}" for x in a.itertuples())
-            rows.append([rid, r["name"], start, end, evidence, titles, "", ""])
-    batch = pd.DataFrame(rows, columns=cols)
+            rows.append([rid, *map(ann.text, (r['name'], start, end, evidence, titles))])
+    batch = pd.DataFrame(rows, columns=cols, dtype=str)
     batch = batch.sample(frac=1, random_state=seed).reset_index(drop=True)
-    batch.to_csv(out / "review_batch_blind.csv", index=False, encoding="utf-8-sig")
+    items = {r: {'key': list(pool[r][0]), 'evidence_sha256': ann.digest([pool[r][0], fields])}
+             for r, *fields in rows}
+    criteria = paths['annotations_dir'] / 'trend_precision_samples/README.md'
+    manifest = {'schema_version': 2, 'source_run': run.name, 'source_manifest_sha256': source_hash,
+                'dependencies_sha256': {k: v['sha256'] for k, v in dependencies.items()},
+                'generator_sha256': sha(Path(__file__)), 'canonicalization_sha256': sha(Path(ann.__file__)),
+                'criteria_version': 'phase7-blind-v2', 'criteria_sha256': sha(criteria),
+                'items': items, 'seed': seed}
+    manifest['batch_id'] = ann.digest(manifest)
+    batch['batch_id'] = manifest['batch_id']
+    batch['evidence_sha256'] = batch.review_id.map({r: m['evidence_sha256'] for r, m in items.items()})
+    batch['label_final'] = batch['note'] = ''
+    return batch[BATCH_COLUMNS], manifest

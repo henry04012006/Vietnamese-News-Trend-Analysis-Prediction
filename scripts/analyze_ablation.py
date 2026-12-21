@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from run_ablation import EVENT_KEY, read, save, sha, verified_variant
+from run_ablation import EP_KEY, EVENT_KEY, read, save, sha, verified_variant
 from ablation_evaluate import components, keys
 from vn_news_trends.trends.definition import TrendDefinitionParams
 
@@ -171,6 +171,8 @@ def gap_details(trans, full_membership):
 
 def analysis(run, out):
     spec = read(run / 'manifest.json')
+    if out.exists() or out.resolve() == run.resolve() or run.resolve() in out.resolve().parents:
+        raise ValueError('Analysis requires a new directory outside the detector run')
     if spec.get('smoke'):
         raise ValueError('Use a full-data run for cause analysis')
     p = TrendDefinitionParams(**spec['params'])
@@ -182,12 +184,15 @@ def analysis(run, out):
         a = pd.read_parquet(d / 'bursts_event_daily.parquet').set_index(EVENT_KEY).sort_index()
         if not a.index.is_unique:
             raise ValueError(f'Duplicate event-day keys: {v}')
-        c = pd.read_parquet(d / 'trend_catalog.parquet').query("branch == 'event'")
-        if len(set(keys(c))) != len(c):
+        c = pd.read_parquet(d / 'trend_catalog.parquet')
+        if c.duplicated(EP_KEY).any():
             raise ValueError(f'Duplicate episode keys: {v}')
         return a, c
 
-    full, base = load('full')
+    full, full_cat = load('full')
+    branch_a = full_cat.query("branch == 'term'").drop(
+        columns=['trend_id', 'cross_branch_confirmed', 'confirmed_links'], errors='ignore').reset_index(drop=True)
+    base = full_cat.query("branch == 'event'")
     states, thresholds = gate_states(full, p)
     full_groups = verify_episode_scores(full.loc[full.is_burst_day.groupby(level='event_id').transform('any')], base)
     gd, days, combos, tr, tk, gap = [], [], [], [], [], []
@@ -195,7 +200,10 @@ def analysis(run, out):
     for v, gate in variants.items():
         if v == 'full':
             continue
-        alt, cat = load(v)
+        alt, whole = load(v)
+        pd.testing.assert_frame_equal(branch_a, whole.query("branch == 'term'").drop(
+            columns=['trend_id', 'cross_branch_confirmed', 'confirmed_links'], errors='ignore').reset_index(drop=True))
+        cat = whole.query("branch == 'event'")
         g, d, c = diagnostics(full, alt, states, gate, v)
         g.update(thresholds)
         gd.append(g)
@@ -226,11 +234,13 @@ def analysis(run, out):
             r = g.iloc[0]
             examples.append((v, f'{lvl}_top{k}_{change}', r.event_id, f'{r.full_episode} -> {r.variant_episode}', f'{v}/trend_catalog.parquet'))
     tables['examples'] = pd.DataFrame(examples, columns=['variant', 'category', 'event_id', 'detail_key', 'variant_artifact'])
-    out.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=False)
     for name, table in tables.items():
         table.to_csv(out / f'{name}.csv', index=False)
     save(out / 'analysis_manifest.json', {'source_run': str(run), 'manifest_sha256': sha(run/'manifest.json'),
-         'analysis_sha256': sha(Path(__file__)), 'variant_status_sha256': {v: sha(run/v/'status.json') for v in variants}})
+          'analysis_sha256': sha(Path(__file__)), 'matching_code_sha256': sha(Path(__file__).with_name('ablation_evaluate.py')),
+          'outputs_sha256': {p.name: sha(p) for p in sorted(out.glob('*.csv'))},
+          'variant_status_sha256': {v: sha(run/v/'status.json') for v in variants}})
     print(f'Analyzed {len(variants)} verified variants and {len(full):,} full panel rows: {out}')
 
 

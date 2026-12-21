@@ -2,6 +2,35 @@
 
 **Kết quả chính:** Poisson có ảnh hưởng lớn nhất đến số đợt và thành phần Top-100 trong cấu hình hiện tại. Bỏ sàn volume-share không làm thay đổi catalog trên snapshot này. Chưa có đủ nhãn để kết luận biến thể nào chính xác hơn.
 
+## Cập nhật Phase 7 từ XLSX — kết quả hiện hành
+
+Worktree `ablation/person3`, mốc `4c79af9`; detector nguồn `person3-final`. Đã kiểm status, hash các output và config của đủ bảy biến thể; không chạy lại detector trên tập đầy đủ. Kết quả này đánh giá output đóng băng, không chứng nhận tái lập môi trường đã tạo run. Nhãn đọc trực tiếp từ `data/annotations/trend_precision_samples/phase7_trend_precision_160_merged_final.xlsx`, không dùng CSV nhãn cũ.
+
+Trong mỗi ô dưới đây: **dương / âm / chưa xử lý / thiếu**. Hai số đầu cộng lại là số nhãn dùng lại và tử số coverage (mẫu số là K); precision trên phần đã chấm là dương chia cho dương + âm. Chưa xử lý bao gồm bằng chứng không khớp, không gộp với âm.
+
+| Biến thể | Top-25 | Top-50 | Top-100 | Precision phần đã chấm ở Top-100 |
+|---|---:|---:|---:|---:|
+| full | 22 / 2 / 1 / 0 | 46 / 3 / 1 / 0 | 91 / 8 / 1 / 0 | 91/99 (91,92%) |
+| no_poisson_gate | 13 / 2 / 0 / 10 | 30 / 2 / 0 / 18 | 58 / 6 / 0 / 36 | 58/64 (90,63%) |
+| no_kleinberg_gate | 22 / 2 / 1 / 0 | 46 / 3 / 1 / 0 | 91 / 8 / 1 / 0 | 91/99 (91,92%) |
+| no_lift_gate | 20 / 2 / 1 / 2 | 42 / 3 / 1 / 4 | 87 / 8 / 1 / 4 | 87/95 (91,58%) |
+| no_volume_share_gate | 22 / 2 / 1 / 0 | 46 / 3 / 1 / 0 | 91 / 8 / 1 / 0 | 91/99 (91,92%) |
+| no_multisource_gate | 22 / 2 / 1 / 0 | 46 / 3 / 1 / 0 | 87 / 8 / 1 / 4 | 87/95 (91,58%) |
+| no_gap_bridge | 20 / 1 / 1 / 3 | 39 / 2 / 1 / 8 | 76 / 5 / 1 / 18 | 76/81 (93,83%) |
+
+**Không có Precision@25/50/100 đầy đủ cho bất kỳ biến thể nào.** Mẫu gốc khớp cả thứ tự và thành phần ba Top-K của `full`. Các tỷ lệ nhãn chính thô 23/25, 47/50, 92/100 đều chứa mẫu số 4 (`E150335`, 05–07/06/2025); URL đầu trong XLSX khác template và bằng chứng tái dựng. Cách ly nhãn, đưa episode vào batch mới. Hai bất đồng ngoài hợp Top-K: mẫu 132 `E162327` (23/07/2025) và 139 `E128899` (17/02/2025); cần N7 phân xử riêng. XLSX có 145 dương/15 âm primary, 36 secondary nhị phân, không có `label_final`. Dùng được 157 nhãn trên toàn mẫu sau khi loại ba trường hợp, theo quy tắc primary khi không có bất đồng hoặc `CHUA_RO`.
+
+**63 episode trong hợp Top-K còn cần chấm**: 62 chưa có nhãn dùng lại và 1 bằng chứng lệch. Batch mù: `D:\person3-ablation\phase7-verified\review_batch_blind.csv`. Giữ riêng `review_mapping_private.csv`, `remaining_private.csv`, `review_batch_manifest_private.json` và `verified_historical_labels.csv`. Các tập con được chấm khác nhau; không dùng các tỷ lệ trên để chọn detector, ước lượng recall hoặc khẳng định khả năng dự báo.
+
+## Định nghĩa vận hành trong run nguồn
+
+- `y` là số bài non-routine của event/ngày, `N` là số bài non-routine toàn corpus cùng ngày (ba báo); `share=y/max(N,1)` không đơn vị. Mask Phase 2 phải hợp lệ. λ̂ (bài/ngày) là `N * (sum(y)+κ*nbar*p0)/(sum(N)+κ*nbar)` tính trên lịch sử hợp lệ trong panel từ `t-14` đến `t-1`; `nbar` là trung bình N trên phần hợp lệ của cửa sổ corpus (fallback N ngày hợp lệ đầu tiên, tối thiểu 1), κ=3 và p0=0,002.
+- Với λ=`max(λ̂,0,05)`, Poisson surprise `−log10 P(Poisson(λ)≥y)` phải ≥3 (α=0,001; có xấp xỉ khi tail quá nhỏ). Viterbi phải ở state 1, với rate nền λ và rate burst `sλ`, `s=2,5`, phí lên state `γ ln(max(2,số ngày hợp lệ))`, γ=1. Lift `y/λ≥2,5`; count ≥3 bài/ngày; share ≥0,0075 (0,75%); ≥2 báo phân biệt tích lũy đến ngày đó (cộng từ bài non-routine kể cả quan sát trên ngày mask, nhưng ngày mask không được burst). A không dùng gate tích lũy báo B. Robust Z chỉ diagnostic. Đây là ngưỡng của project, không phải chuẩn chung.
+- Nối hai burst cùng event nếu có tối đa một ngày **hợp lệ nhưng yên** giữa hai burst liên tiếp; ngày mask không tiêu ngân sách. Với `B` burst, `q` yên, `M` mask: `BB` và `BqB` nối, `BqqB` tách, `BMB` nối khi gap budget=0 nhưng không nối với `bridge_gaps=False`, `BqBMB` nối cả đoạn ở cấu hình gốc. Ngân sách tính theo từng cặp. Onset/end là burst đầu/cuối; `duration_days` đếm ngày lịch gồm hai đầu trên panel liên tục, `active_burst_days` chỉ đếm B. Peak là ngày share cao nhất (hòa lấy ngày đầu), không nhất thiết là ngày có `peak_daily_articles` (max count); `total_burst_articles` cộng cả ngày yên hợp lệ trong khoảng. `n_sources` là max cumulative trong khoảng.
+- `burst_weight=round(sum(max(0,y ln(s)−(s−1)λ)),4)` trên mọi ngày hợp lệ trong khoảng. Catalog xếp weight giảm, rồi max surprise giảm; khi hòa cả hai giữ thứ tự dựng catalog, không áp tie-break mới khi replay. Event Top-K khử trùng event theo lần xuất hiện đầu trong episode catalog. Online Kleinberg chỉ nhìn prefix, Viterbi hồi cứu nhìn cả chuỗi; bảng quý nhóm các onset đã có, không phải rolling-origin rerun.
+
+## Lịch sử run và kết quả theo cơ chế (không phải nhãn cập nhật)
+
 Run: `results/ablation/person3-final/`. `full` khớp lần chạy lại với điều kiện gốc và cả ba artifact baseline theo khóa nội dung. Sai số Robust Z theo ngày tối đa 2,48e-5 ở B, 3,44e-5 ở A, nhất quán với sai khác tính toán dấu phẩy động trong đường log/MAD; không xác định được chính xác phiên bản môi trường tạo artifact gốc. Max Robust Z của catalog, trạng thái Kleinberg, cờ burst và điểm xếp hạng khớp. Kiểm tra không có burst trên ngày mask; không điều chỉnh ngưỡng.
 
 | Biến thể | Event có burst | Event-days | Episode | Thêm / mất khóa episode | Top-100 episode trùng / Jaccard | Top-100 event trùng | Coverage nhãn Top-100 | Giây |
@@ -24,7 +53,7 @@ Event-day là cặp `(event_id, date)` có burst, không phải số ngày lịc
 
 ## Nhãn và giới hạn
 
-Không biến thể nào có Precision@25/50/100 đầy đủ. `full` có 24/25, 48/50 và 98/100 nhãn hợp lệ; 81/98 (82,65%) là **precision chỉ trên phần Top-100 đã chấm hợp lệ**, không phải Precision@100. Tỷ lệ trên phần đã chấm của no Poisson là 52/63 (82,54%); phần được chấm đến từ một mẫu nghiêng về baseline và khác nhau giữa hai biến thể, nên không thể đọc chênh lệch như so sánh chất lượng. Không tính nhãn thiếu là âm; không ước lượng recall hay kết luận năng lực dự báo. Một bất đồng chưa xử lý nằm trong nhóm stratified, ngoài Top-100 gốc. Batch mù gồm **64 episode** từ hợp các Top-100 thiếu nhãn; xem hướng dẫn chấm lại trong `experiment_status.md`. Kết quả Người 2, 5, 6: **chưa có kết quả** bàn giao; xem `ablation_handoffs.md`.
+Đánh giá CSV lịch sử, không phải số hiện hành: `full` có 24/25, 48/50 và 98/100 nhãn hợp lệ; 81/98 (82,65%) là precision trên phần Top-100 đã chấm, không phải Precision@100. Tỷ lệ trên phần đã chấm của no Poisson lúc đó là 52/63 (82,54%). Batch lịch sử gồm 64 episode và có một bất đồng stratified. Không dùng batch đó để nhập nhãn vào kết quả cập nhật. Xem `ablation_handoffs.md` cho kiểm kê mới về Người 2/5/6.
 
 ## Phân tích nguyên nhân trên `person3-final` (không chạy lại detector)
 
@@ -36,4 +65,4 @@ Không biến thể nào có Precision@25/50/100 đầy đủ. `full` có 24/25,
 
 **Top-K.** Trong 36 episode Top-100 `full` không còn trong Top-100 khi bỏ Poisson, 21 mất khóa vì đổi biên/gộp; 15 còn nguyên khóa nhưng xuống dưới K. Ở cấp event, 15 event rớt Top-100 vẫn còn trong catalog. Khi tắt nối gap, cả 18 episode rời Top-100 do mất khóa khoảng, còn 9 event rớt hạng vẫn tồn tại. Điểm episode là tổng phần dương `kleinberg_delta` của mọi ngày hợp lệ trong khoảng (kể cả ngày nối không phải burst), làm tròn 4 chữ số; khóa phụ max surprise. Mở rộng/gộp/tách thay đổi khoảng cộng, còn episode giữ nguyên điểm vẫn có thể đổi hạng do ứng viên khác thay đổi. Event Top-K dùng episode xếp cao nhất của event, không cộng điểm qua mọi episode. `no_kleinberg_gate` vẫn dùng tín hiệu Kleinberg để xếp hạng, không phải loại toàn bộ thuật toán.
 
-Bảng chi tiết tại `results/ablation/person3-causes/`: `gate_diagnostics.csv`, `gate_blocker_combinations.csv`, `changed_days.csv`, `episode_transitions.csv`, `topk_changes.csv`, `gap_causes.csv`, `examples.csv`. Ví dụ chọn theo khóa sớm nhất mỗi nhóm thay đổi ngày/episode, hoặc theo hạng và event ID mỗi nhóm Top-K; không lọc theo nhãn hay agreement. Bảng tổng hợp đã bỏ ID/nhãn ở `docs/ablation_tables/`. Phân tích không dùng nội dung bài báo, không bổ sung bằng chứng về độ chính xác hay recall.
+Bảng chi tiết đã tái xuất tại `D:\person3-ablation\causes-xlsx\`: `gate_diagnostics.csv`, `gate_blocker_combinations.csv`, `changed_days.csv`, `episode_transitions.csv`, `topk_changes.csv`, `gap_causes.csv`, `examples.csv` và `analysis_manifest.json`. Nhánh A được kiểm giữ nguyên sau khi bỏ các trường liên kết và ID xếp hạng; cross-branch links được tính lại cho B. Ví dụ chọn theo khóa sớm nhất mỗi nhóm thay đổi ngày/episode, hoặc theo hạng và event ID mỗi nhóm Top-K; không lọc theo nhãn hay agreement. Bảng tổng hợp đã bỏ ID/nhãn ở `docs/ablation_tables/`. Phân tích không dùng nội dung bài báo, không bổ sung bằng chứng về độ chính xác hay recall.

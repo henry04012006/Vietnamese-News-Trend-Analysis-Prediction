@@ -1,4 +1,16 @@
-# Audit đầu vào — ablation nhánh B
+# Audit tiếp nối — 22/12/2026
+
+Workspace hiện có Git (khác audit lịch sử bên dưới): `ablation/person3`, HEAD `4c79af9a4126e313447c1bf1a66b683dcebd1aa1`, worktree sạch trước khi sửa, trùng remote-tracking `origin/ablation/person3`. `origin` là `henry04012006/Vietnamese-News-Trend-Analysis-Prediction` trên GitHub. XLSX được tìm thấy trong `data/annotations/trend_precision_samples/`. Run và bảng nguyên nhân cũ có mặt trên đĩa; không dùng báo cáo cũ thay cho xác minh hash/schema.
+
+Thứ tự thực hiện: kiểm XLSX và evidence gốc, khóa provenance và tách evaluation-only, kiểm cohort/config, chạy lại phân tích ngoại tuyến và regression, rồi chốt số liệu và bàn giao. Không ghi đè run hay nhãn gốc.
+
+## Kết quả audit mới
+
+- XLSX SHA-256 `6fb5c67fde9c3790944c582a32c58226c6e28026b6a31eeabd30832628a4742b`; 160 dòng mẫu và 839 hàng trống sau header. Ngày chuẩn ISO, số nguyên chính xác; ô nhãn trống không biến thành 0. Sáu weight `dd.mm` dùng ngày.tháng theo format, 141 weight style `#,##0` khớp khi đọc dạng nhóm nghìn dấu chấm (chỉ xác nhận khi bằng template và kiểm catalog dung sai làm tròn ≤0,0005). Một event name có cờ Excel `quotePrefix` và khớp khi phục hồi dấu `'` đầu. Không sửa workbook. Vẫn có một khác biệt nội dung URL ở mẫu 4.
+- Manifest mẫu ghim SHA catalog `75241f9100da638492a312fa6efedbb5303d2546d8e8ece2befda14e08e0ca48`; kiểm lại nội dung mẫu theo catalog và tái dựng title/URL từ joins `article_events`, flags và `articles_clean`. Tệp `articles_clean` hiện có hash riêng nhưng run legacy không pin bản gốc tệp này; không tuyên bố có provenance toàn bộ phiên chấm lịch sử. Đối chiếu nội dung, không chỉ `trend_id`. Template và `full` khớp cả thứ tự lẫn thành phần Top-25/50/100. Nguồn hiện hành và chuyển đổi chi tiết trong `D:\person3-ablation\phase7-verified\label_audit.json`.
+- `D:\person3-ablation\input-audit.json` ghi kết quả kiểm schema/key mới. `D:\person3-ablation\causes-xlsx\analysis_manifest.json` ghim status/hash cho đủ 7 biến thể và mọi bảng phân tích. Không dùng fingerprint code detector hiện tại để ép legacy resume.
+
+## Audit lịch sử — ablation nhánh B
 
 ## Dữ liệu và luồng chạy
 
