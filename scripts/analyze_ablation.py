@@ -8,6 +8,7 @@ import pandas as pd
 
 from run_ablation import EP_KEY, EVENT_KEY, read, save, sha, verified_variant
 from ablation_evaluate import components, keys
+from ablation_paths import MIB, output_log, output_path, require_space
 from vn_news_trends.trends.definition import TrendDefinitionParams
 
 SIGNALS = {
@@ -170,6 +171,7 @@ def gap_details(trans, full_membership):
 
 
 def analysis(run, out):
+    out = output_path(out, '--analysis-out')
     spec = read(run / 'manifest.json')
     if out.exists() or out.resolve() == run.resolve() or run.resolve() in out.resolve().parents:
         raise ValueError('Analysis requires a new directory outside the detector run')
@@ -247,12 +249,21 @@ def analysis(run, out):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--run', required=True, type=Path)
-    parser.add_argument('--out', required=True, type=Path)
+    parser.add_argument('--analysis-out', '--out', dest='out', required=True, type=Path)
+    parser.add_argument('--log', type=Path)
     args = parser.parse_args()
-    run, out = args.run.resolve(), args.out.resolve()
-    if out == run or run in out.parents:
-        parser.error('--out must be outside the immutable source run')
-    analysis(run, out)
+    try:
+        run, out = args.run.resolve(), output_path(args.out, '--analysis-out')
+        log = output_path(args.log, '--log') if args.log else None
+        if out == run or run in out.parents:
+            parser.error('--analysis-out must be outside the immutable source run')
+        if log and (log == out or log == run or out in log.parents or run in log.parents):
+            parser.error('--log must be separate from the run and analysis directories')
+        require_space(out, 320 * MIB)
+        with output_log(log):
+            analysis(run, out)
+    except (ValueError, OSError) as exc:
+        parser.exit(2, f'Analysis refused: {exc}\n')
 
 
 if __name__ == '__main__':

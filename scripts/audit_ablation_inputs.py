@@ -6,6 +6,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 
 from run_ablation import BASELINE, INPUTS, paths_for, save
+from ablation_paths import output_path
 
 
 def main():
@@ -13,6 +14,10 @@ def main():
     parser.add_argument("--data-root", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    try:
+        args.out = output_path(args.out, '--out')
+    except ValueError as exc:
+        parser.error(str(exc))
     paths = paths_for(args.data_root)
     audit = {}
     for key in (*INPUTS, *BASELINE, "articles_clean", "coverage_mask", "trend_lifecycle_clusters"):

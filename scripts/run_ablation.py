@@ -25,6 +25,7 @@ from vn_news_trends.config import get_paths, load_yaml_config
 from vn_news_trends.trends import catalog_builder as cb
 from vn_news_trends.trends.definition import TrendDefinitionParams
 from ablation_config import resolve
+from ablation_paths import MIB, output_log, output_path, require_space
 
 INPUTS = ("corpus_daily_ts", "event_daily_ts", "term_entity_daily_ts", "events",
           "article_routine_flags", "article_events", "article_terms")
@@ -47,7 +48,8 @@ def sha(path):
 
 
 def save(path, obj):
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    path = output_path(path, 'JSON output')
+    tmp = output_path(path.with_suffix(path.suffix + ".tmp"), 'temporary JSON output')
     tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(path)
 
@@ -124,7 +126,7 @@ def select_inputs(paths, resolved, reference, smoke):
 
 def manifest(inputs, cfg, resolved, smoke, frozen, comparison):
     package = ROOT / "src/vn_news_trends"
-    files = [ROOT / "pyproject.toml", Path(__file__), ROOT / "scripts/ablation_config.py",
+    files = [ROOT / "pyproject.toml", Path(__file__), ROOT / "scripts/ablation_config.py", ROOT / "scripts/ablation_paths.py",
              *(ROOT / "configs" / p for p in ("paths.yaml", "ablation.yaml", "ablation_reference.json")),
              package / "config.py", package / "__init__.py",
              *sorted((package / "trends").glob("*.py")), *sorted((package / "timeseries").glob("*.py"))]
@@ -238,6 +240,17 @@ def smoke_ids(ev):
 
 
 def detect(out, paths, cfg, params, resolved, args):
+    out = output_path(out, 'detector run')
+    # Resuming may encounter pre-existing variant directories or artifact links.
+    targets = [out / f for f in ('resolved_config.json', 'parameter_comparison.csv', 'manifest.json',
+                                'smoke_sample.json', 'shared_term_status.json', 'baseline_verification.json')]
+    for name in cfg['variants']:
+        d = out / name
+        targets.extend([d, *(d / f for f in ('config.json', 'status.json', 'bursts_event_daily.parquet',
+                                             'trend_catalog.parquet'))])
+    for target in targets:
+        if output_path(target, 'detector artifact') != target:
+            raise ValueError(f'Detector artifact redirects to another location: {target}')
     tol = resolved["time_tolerance_days"]
     reference = read(ROOT / "configs/ablation_reference.json")
     frozen, comparison, inputs = select_inputs(paths, resolved, reference, args.smoke)
@@ -355,35 +368,46 @@ def main():
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--evaluate-only", action="store_true")
-    p.add_argument("--supplemental-labels", type=Path)
+    p.add_argument("--supplemental-labels", type=Path, action='append', help='Repeat for successive copies of the same issued batch')
     p.add_argument("--batch-manifest", type=Path)
     p.add_argument("--phase7-xlsx", type=Path)
     p.add_argument("--cohort", choices=['fixed-cohort', 'end-to-end'])
     p.add_argument("--evaluation-out", type=Path, help="Separate output directory for --evaluate-only")
+    p.add_argument('--log', type=Path, help='New project-local log file')
     args = p.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", args.run_id):
         p.error("Invalid --run-id")
-    out = args.runs_root.resolve() / args.run_id
-    paths = paths_for(args.data_root)
     try:
+        runs_root = output_path(args.runs_root, '--runs-root')
+        out = output_path(runs_root / args.run_id, '--run-id')
+        log = output_path(args.log, '--log') if args.log else None
+        paths = paths_for(args.data_root)
         if args.evaluate_only:
             if args.experiment_config or args.set or args.variant or args.cohort or not args.evaluation_out:
                 p.error("--evaluate-only requires --evaluation-out, and reads stored config (no overrides/variants)")
-            dest = args.evaluation_out.resolve()
-            if dest == out.resolve() or out.resolve() in dest.parents:
+            dest = output_path(args.evaluation_out, '--evaluation-out')
+            if dest == out or out in dest.parents:
                 p.error("--evaluation-out must be outside the source run")
+            if log and (log == dest or log == out or dest in log.parents or out in log.parents):
+                p.error('--log must be separate from the run and evaluation directories')
             from ablation_evaluate import evaluate
-            evaluate(out, paths, args.supplemental_labels, dest, args.phase7_xlsx, args.batch_manifest)
+            require_space(dest, 4 * MIB)
+            with output_log(log):
+                evaluate(out, paths, args.supplemental_labels, dest, args.phase7_xlsx, args.batch_manifest)
         else:
             if args.evaluation_out or args.supplemental_labels or args.phase7_xlsx or args.batch_manifest:
                 p.error("evaluation output/labels require --evaluate-only")
+            if log and (log == out or out in log.parents):
+                p.error('--log must be separate from the detector directory')
+            require_space(out, (2 if args.smoke else 64) * MIB)
             cfg = load_yaml_config('ablation')
             if cfg.get('variants') != VARIANTS:
                 p.error('configs/ablation.yaml variants must match the seven predefined one-condition ablations')
             td, resolved = resolve(ROOT, args.experiment_config, args.set)
             resolved['eligibility'] = eligibility(resolved, read(ROOT / 'configs/ablation_reference.json'), args.cohort)
             out.mkdir(parents=True, exist_ok=True)
-            detect(out, paths, cfg, td, resolved, args)
+            with output_log(log):
+                detect(out, paths, cfg, td, resolved, args)
     except (ValueError, OSError) as exc:
         p.exit(2, f"Run refused: {exc}\n")
 

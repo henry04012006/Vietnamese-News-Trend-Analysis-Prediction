@@ -83,7 +83,8 @@ class AnnotationTest(unittest.TestCase):
         args = ['run_ablation.py', '--run-id', 'old', '--evaluate-only', '--evaluation-out', 'new']
         with patch.object(sys, 'argv', args), patch.object(runner, 'paths_for'), \
                 patch.object(runner, 'detect') as detect, patch.object(runner, 'resolve') as resolve, \
-                patch.object(runner, 'load_yaml_config') as config, patch.object(ev, 'evaluate') as evaluate:
+                patch.object(runner, 'load_yaml_config') as config, patch.object(ev, 'evaluate') as evaluate, \
+                patch.object(runner, 'require_space'):
             runner.main()
             detect.assert_not_called()
             resolve.assert_not_called()
