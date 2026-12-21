@@ -2,6 +2,8 @@
 
 Target: `reports/final_report/main.tex`. Add the V.3 method and the VI.5 table/discussion. The separate VI.6 paragraph below is a proposal for Person 1. The shared TeX file was not edited.
 
+Verification: `phase7-restored` re-evaluated the frozen `person3-final` artifacts without running the detector. All 21 variant/cutoff counts match the earlier XLSX report; see `docs/ablation_tables/person3_phase7_summary.csv`. The new analysis is in `results/ablation/analyses/person3-restored/`. These are newly generated, hash-checked project outputs, not verified copies of unavailable historical external artifacts.
+
 ## V.3 — Add: Ablation design
 
 We evaluated six one-component ablations of the retrospective event detector on the same Phase 4 panels, event assignments, coverage mask, baselines, and thresholds. Each gate ablation omitted exactly one requirement from the burst-day decision: Poisson surprise, Kleinberg burst state, lift, daily corpus share, or cumulative outlet count. Valid coverage and the minimum daily article count remained mandatory. We retained the episode ranking formula (sum of positive Kleinberg gains over the episode, with maximum Poisson surprise as a secondary key). Thus the Kleinberg ablation removes a gate, not the algorithm or its contribution to ranking. The segmentation ablation joined only burst days that were consecutive in calendar time; unlike setting the original valid-gap budget to zero, it also prevented bridging masked dates. The term detector was unchanged, so corroboration always used the same term episodes. Robust Z-score was diagnostic and was not ablated.

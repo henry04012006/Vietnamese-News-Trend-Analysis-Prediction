@@ -156,6 +156,7 @@ class LocalAblationTest(unittest.TestCase):
         blind = runner.csv(issued / 'review_batch_issued_blind.csv').set_index('event_name', drop=False)
         # Simulate a pre-refactor issued manifest and CSV, without touching real labels.
         spec['generator_sha256'] = ev.LEGACY_GENERATORS[1]
+        spec['canonicalization_sha256'] = ev.LEGACY_CANONICALIZERS[1]
         del spec['batch_id']
         spec['batch_id'] = ann.digest(spec)
         manifest_file = root / 'legacy-manifest.json'

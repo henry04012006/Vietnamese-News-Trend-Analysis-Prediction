@@ -67,3 +67,4 @@ data/processed/*
 !/docs/ablation_tables/person3_final_gate_counts.csv
 !/docs/ablation_tables/person3_final_transition_counts.csv
 !/docs/ablation_tables/person3_final_topk100_counts.csv
+!/docs/ablation_tables/person3_phase7_summary.csv
