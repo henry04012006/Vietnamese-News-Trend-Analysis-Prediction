@@ -9,6 +9,13 @@ poisson_surprise:
   alpha: 0.001            # Right-tail p-value threshold -> S_Pois >= 3.0
   min_expected_lambda: 0.05
 
+negbin_surprise:
+  enabled_as_primary: false   # Keep Poisson as canonical baseline; set true to switch primary detector
+  alpha: 0.001                # Same right-tail p-value threshold -> S_NB >= 3.0
+  min_expected_lambda: 0.05
+  dispersion_alpha: 0.1601    # Active-lifespan MLE (r = 6.25, Var = mu + alpha_disp * mu^2)
+  sensitivity_grid: [0.0, 0.05, 0.10, 0.1601, 0.1922, 0.25, 0.50, 0.8198, 1.00]
+
 kleinberg:
   s: 2.5                  # Burst state rate multiplier (lambda_q1 = s * lambda_q0)
   gamma: 1.0              # Transition cost coefficient tau(q0 -> q1) = gamma * ln(L)
