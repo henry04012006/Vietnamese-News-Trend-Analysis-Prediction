@@ -1,0 +1,9 @@
+# Format example only, not a Person 2 handoff or a published sensitivity result.
+# Use a new run ID. Omit unchanged fields.
+trend_detection:
+  poisson_surprise:
+    alpha: 0.005
+# To change Phase 4 (forces a rebuild from original count-producing inputs):
+# timeseries:
+#   baseline_window_days: 7
+#   cold_start_prior_share: 0.004

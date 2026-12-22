@@ -61,6 +61,9 @@ def detect_event_branch_trends(
     df_corpus: pd.DataFrame,
     df_events_meta: pd.DataFrame,
     params: TrendDefinitionParams,
+    *,
+    omit_gate: str | None = None,
+    bridge_gaps: bool = True,
 ) -> Tuple[pd.DataFrame, List[Dict[str, Any]]]:
     """Run all 3 unsupervised detectors on Level-2 `event_daily_ts`."""
     ev_ts = df_event_ts.sort_values(["event_id", "date"]).reset_index(drop=True)
@@ -135,6 +138,7 @@ def detect_event_branch_trends(
             sources_reached=cum_src_all[s:e],
             valid_mask=v_seg,
             params=params,
+            omit_gate=omit_gate,
         )
 
         kl_vit_all[s:e] = vit
@@ -155,12 +159,13 @@ def detect_event_branch_trends(
                 kleinberg_delta=delta,
                 kleinberg_online=evaluate_burst_day_criteria(
                     y_seg, vs_seg, lift_all[s:e], surprise_all[s:e],
-                    onl, cum_src_all[s:e], v_seg, params,
+                    onl, cum_src_all[s:e], v_seg, params, omit_gate=omit_gate,
                 ).astype(np.int8),
                 is_burst_day=b_seg,
                 sources_arr=cum_src_all[s:e],
                 valid_mask=v_seg,
                 max_bridge_gap_days=params.max_bridge_gap_days,
+                bridge_gaps=bridge_gaps,
             )
             for ep in eps_list:
                 ep["branch"] = "event"

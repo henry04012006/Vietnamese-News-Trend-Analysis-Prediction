@@ -1,0 +1,7 @@
+variant,omitted_gate,common,new,lost,panel_rows,fails_gate,fails_gate_valid,only_gate,blocked_by_others,blocked_by_others_valid,also_fails_coverage,also_fails_kleinberg,also_fails_lift,also_fails_count,also_fails_volume_share,also_fails_multisource,threshold_coverage,threshold_poisson,threshold_kleinberg,threshold_lift,threshold_count,threshold_volume_share,threshold_multisource,also_fails_poisson
+no_poisson_gate,poisson,1229,1423,0,786034.0,784672.0,779620.0,1423.0,783249.0,778197.0,5052.0,780698.0,762542.0,772399.0,770684.0,237728.0,True,3.0,1,2.5,3,0.0075,2,
+no_kleinberg_gate,kleinberg,1229,3,0,786034.0,780702.0,775701.0,3.0,780699.0,775698.0,5001.0,,760885.0,771280.0,769330.0,236806.0,True,3.0,1,2.5,3,0.0075,2,780698.0
+no_lift_gate,lift,1229,5,0,786034.0,762547.0,757495.0,5.0,762542.0,757490.0,5052.0,760885.0,,756832.0,759693.0,230426.0,True,3.0,1,2.5,3,0.0075,2,762542.0
+no_volume_share_gate,volume_share,1229,0,0,786034.0,770684.0,765632.0,0.0,770684.0,765632.0,5052.0,769330.0,759693.0,763971.0,,234548.0,True,3.0,1,2.5,3,0.0075,2,770684.0
+no_multisource_gate,multisource,1229,124,0,786034.0,237853.0,236716.0,124.0,237729.0,236592.0,1137.0,236806.0,230426.0,236614.0,234548.0,,True,3.0,1,2.5,3,0.0075,2,237728.0
+no_gap_bridge,gap_bridge,1229,0,0,,,,,,,,,,,,,True,3.0,1,2.5,3,0.0075,2,

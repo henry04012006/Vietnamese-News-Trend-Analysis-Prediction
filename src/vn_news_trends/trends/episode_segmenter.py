@@ -25,6 +25,8 @@ def segment_burst_episodes_1d(
     sources_arr: np.ndarray,
     valid_mask: np.ndarray,
     max_bridge_gap_days: int = 1,
+    *,
+    bridge_gaps: bool = True,
 ) -> List[Dict[str, Any]]:
     """Extract all Trend Episodes from a single object's continuous time series."""
     burst_idx = np.flatnonzero(is_burst_day)
@@ -36,12 +38,15 @@ def segment_burst_episodes_1d(
     episodes_bounds: List[tuple[int, int]] = []
     cur_start = int(burst_idx[0])
     cur_end = int(burst_idx[0])
+    calendar = None if bridge_gaps else np.asarray(dates, dtype="datetime64[D]")
 
     for nxt in burst_idx[1:]:
         nxt_i = int(nxt)
         # Count valid quiet days strictly between cur_end and nxt_i
         quiet_valid = int(v[cur_end + 1 : nxt_i].sum())
-        if quiet_valid <= max_bridge_gap_days:
+        join = (quiet_valid <= max_bridge_gap_days if calendar is None
+                else calendar[nxt_i] - calendar[cur_end] == np.timedelta64(1, "D"))
+        if join:
             cur_end = nxt_i
         else:
             episodes_bounds.append((cur_start, cur_end))

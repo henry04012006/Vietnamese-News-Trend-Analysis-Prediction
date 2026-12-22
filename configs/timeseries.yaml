@@ -12,5 +12,6 @@ timeseries:
   # Minimum total non-routine articles for an event or term to enter burst-ready panel
   min_event_total_articles: 2
   min_term_total_articles: 15
-  # Lossless burst-eligibility pre-filter (matches Phase 5 min_daily_articles = 3)
+  # Phase 4 daily-max prefilter; only implied by Phase 5 when <= min_daily_articles.
+  # The separate total-term floor may still exclude daily-eligible series.
   min_term_max_daily: 3
