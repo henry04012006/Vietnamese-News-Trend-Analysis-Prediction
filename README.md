@@ -1,239 +1,91 @@
-# Vietnamese News Trend Analysis & Prediction
+# Vietnamese News Burst Detection
 
-> **Đề xuất dự án môn Data Science** · Nhóm 8 thành viên · Tài liệu định hướng để thảo luận và triển khai
+Dự án phát hiện **những đợt đưa tin tăng bất thường** trên báo tiếng Việt và phân tích cách mức đưa tin thay đổi trước và sau ngày đạt đỉnh.
 
-## 1. Tổng quan dự án
+- **Sự kiện** là một nhóm bài cùng đưa tin về một vụ việc cụ thể. Một sự kiện có thể có nhiều đợt bùng phát.
+- **Đợt bùng phát (burst episode)** là một khoảng thời gian có những ngày lượng tin vượt mức kỳ vọng và đủ bằng chứng từ các nguồn báo được theo dõi.
+- **Đầu ra chính** là danh mục các đợt bùng phát theo sự kiện, thực thể hoặc cụm từ. Mỗi đợt có ngày bắt đầu, ngày đỉnh, ngày kết thúc và điểm dùng để xếp hạng. Các đợt theo sự kiện còn được phân nhóm theo hình dạng vòng đời.
 
-Dự án xây dựng một pipeline Data Science để **thu thập tin tức tiếng Việt, phát hiện và theo dõi các sự kiện, phân tích diễn biến đưa tin theo thời gian, và dự đoán sự kiện nào có khả năng trở nên nổi bật trong 3 ngày tới**.
+## Dữ liệu
 
-Hệ thống tập trung vào **những sự kiện đã xuất hiện trên báo**, không dự đoán sự kiện hoàn toàn mới chưa được nhắc đến.
+- **Nguồn báo** gồm Thanh Niên, Tuổi Trẻ và VietnamNet. Giai đoạn 2023–2025 lấy từ [VietOnlineNews](https://huggingface.co/datasets/VLUS06/VietOnlineNews). Dữ liệu năm 2026 do nhóm thu thập từ cùng ba nguồn.
+- **Phạm vi** gồm 463.995 bài đã làm sạch từ 01/01/2023 đến 07/11/2026. Ngày cuối mới được thu thập một phần.
+- **Chuẩn bị dữ liệu** gồm chuẩn hóa URL, mã bài, văn bản Unicode và giờ đăng theo múi giờ Việt Nam, sau đó loại bản ghi thiếu nội dung, trang không phải bài báo và bài trùng.
 
-Hai nhiệm vụ dự đoán dự kiến:
+## Pipeline
 
-- **Classification:** Một sự kiện đã được ghi nhận nhưng hiện chưa nổi bật có khả năng trở thành *emerging trend* trong **3 ngày tiếp theo** hay không?
-- **Regression:** Có bao nhiêu bài báo sẽ tiếp tục đưa tin về sự kiện đó trong **3 ngày tiếp theo**?
+### Phase 2 · Kiểm tra độ phủ và lọc bản tin định kỳ
 
-Mô hình dự đoán sử dụng thông tin có sẵn trong **7 ngày gần nhất (từ `t-6` đến `t`)**. Trong dự án này, *trend* được hiểu là **xu hướng mức độ đưa tin trên các trang báo được theo dõi**, không đồng nghĩa trực tiếp với lượt đọc, mức độ quan tâm của cộng đồng hay xu hướng mạng xã hội.
+- **Độ phủ theo ngày.** So số bài của từng nguồn với ngưỡng tối thiểu và trung vị trượt 31 ngày. Kết hợp các khoảng gián đoạn crawl đã biết để đánh dấu ngày dữ liệu thiếu hoặc chưa thu thập xong.
+- **Bản tin định kỳ.** Kết hợp cờ có sẵn từ bước gán sự kiện với mẫu tiêu đề cho các loại tin như giá vàng, dự báo thời tiết và lịch phát sóng. Các bài được đánh dấu sẽ được loại khỏi phân tích burst.
+- **Đầu ra** gồm `coverage_mask.parquet` theo ngày và `article_routine_flags.parquet` theo bài. Cấu hình nằm trong [`preprocessing.yaml`](configs/preprocessing.yaml).
 
-**Định hướng:** Đây là dự án **Data Science end-to-end**. Giá trị chính không chỉ nằm ở mô hình dự đoán mà còn ở chất lượng dữ liệu, cách tổ chức dữ liệu theo sự kiện và các phân tích rút ra từ dữ liệu.
+### Phase 3 · Tổ chức bài báo theo hai nhánh
 
-## 2. Nguồn dữ liệu
+- **Nhánh A · Thực thể và cụm từ.** Chuẩn hóa thực thể đã lưu trong bảng gán bài, rồi dùng TF–IDF để chọn tối đa hai cụm từ nổi bật dài 2–3 từ trong mỗi tiêu đề. Lọc các mục quá hiếm hoặc quá phổ biến và lưu bảng liên kết bài–cụm từ cùng bộ từ vựng.
+- **Nhánh B · Sự kiện cụ thể.** Bảng gán sự kiện được tạo trước bằng Vietnamese Bi-Encoder. Bài được xử lý theo thời gian và so với các cụm còn hoạt động dựa trên độ tương đồng ngữ nghĩa với tâm cụm và các bài gần nhất, cùng tín hiệu trùng thực thể. Ca dưới ngưỡng gán có thể mở cụm mới và giữ ứng viên tốt nhất để kiểm tra.
+- **Đánh giá gom cụm.** Pipeline dùng lại bảng `article_events.parquet` và đối chiếu với 1.356 bài đã gán nhãn thủ công. B³ đánh giá theo từng bài, còn Pairwise đánh giá theo các cặp bài được xếp cùng sự kiện. Cấu hình hai nhánh nằm trong [`clustering.yaml`](configs/clustering.yaml).
 
-| Nguồn | Giai đoạn | Nội dung |
-| --- | --- | --- |
-| [VietOnlineNews](https://huggingface.co/datasets/VLUS06/VietOnlineNews) | 2023–2025 | Khoảng **265.729 bài báo** từ **Tuổi Trẻ, Thanh Niên, VietnamNet**. |
-| **Dữ liệu tự thu thập** | Từ 01/2026 trở đi | Backfill dữ liệu đầu năm 2026, sau đó crawl định kỳ từ **Tuổi Trẻ, Thanh Niên, VietnamNet, VnExpress**. |
+### Phase 4 · Xây dựng chuỗi thời gian và đường nền
 
-Quy mô mục tiêu tham khảo: **300.000–400.000 bài báo** sau tích hợp; ưu tiên tính đầy đủ và chất lượng hơn số lượng tuyệt đối.
+- **Ba cấp chuỗi.** Tạo chuỗi theo ngày cho toàn bộ tập tin, từng sự kiện và từng thực thể hoặc cụm từ. Chuỗi toàn tập cung cấp tổng lượng tin dùng để tính tỷ trọng của từng đối tượng.
+- **Ngày yên ắng và ngày thiếu dữ liệu.** Trong phạm vi theo dõi của đối tượng, ngày hợp lệ không có bài được điền `0`. Ngày bị đánh dấu thiếu dữ liệu được giữ là giá trị thiếu.
+- **Mức đưa tin kỳ vọng.** Ước lượng tỷ trọng nền từ các ngày hợp lệ trong 14 ngày trước. Kết hợp một tỷ trọng tiên nghiệm để ổn định đường nền khi lịch sử còn ngắn, rồi nhân với tổng số bài của ngày đang xét để ra số bài kỳ vọng.
+- **Đầu ra** gồm ba bảng Parquet trong `data/processed/timeseries/`. Tham số nằm trong [`timeseries.yaml`](configs/timeseries.yaml).
 
-Một bản ghi bài báo dự kiến gồm:
+### Phase 5 · Phát hiện ngày bùng phát và ghép thành đợt
 
-`article_id`, `title`, `description`/`content`, `source`, `published_at`, `collected_at`, `url`, và metadata bổ sung nếu có.
+- **Poisson Surprise** đo độ bất thường của số bài đã quan sát so với số bài kỳ vọng. Điểm càng cao thì xác suất quan sát số bài lớn đến mức đó dưới đường nền Poisson càng thấp.
+- **Kleinberg hai trạng thái** mô hình hóa mức đưa tin nền và mức bùng phát. Chi phí chuyển trạng thái giúp hạn chế việc chuyển qua lại do dao động ngắn.
+- **Điều kiện theo ngày.** Theo cấu hình mặc định, ngày phải hợp lệ, ở trạng thái bùng phát và có Poisson Surprise từ 3 trở lên. Số bài phải đạt ít nhất 2,5 lần mức kỳ vọng, tối thiểu 3 bài, chiếm ít nhất 0,75% tổng lượng tin trong ngày và có hỗ trợ từ ít nhất 2 nguồn. Với sự kiện, số nguồn được tính tích lũy đến ngày xét. Với thực thể hoặc cụm từ, số nguồn được tính trong ngày.
+- **Ghép và xếp hạng.** Nối các ngày bùng phát cách nhau tối đa một ngày hợp lệ yên ắng. Ngày đỉnh là ngày có tỷ trọng bài cao nhất trong đợt. Xếp hạng theo điểm bùng phát tích lũy của mô hình Kleinberg.
+- **Đối chiếu hai nhánh.** Một đợt theo sự kiện có thêm tín hiệu hỗ trợ nếu thực thể hoặc cụm từ xuất hiện trong các bài của sự kiện cũng bùng phát trong khoảng thời gian tương ứng, với dung sai một ngày.
+- **Đầu ra** gồm điểm burst theo ngày và `trend_catalog.parquet`. Các ngưỡng nằm trong [`trend_detection.yaml`](configs/trend_detection.yaml).
 
-**Lưu ý về độ phủ:** Dataset lịch sử chỉ có 3 nguồn, còn dữ liệu crawl dự kiến có thêm VnExpress. Các phân tích, thực nghiệm cần so sánh nhất quán theo thời gian nên ưu tiên bộ **3 nguồn chung**; VnExpress có thể được phân tích riêng hoặc đưa vào khi có dữ liệu lịch sử tương thích. Hoạt động crawl cần tuân thủ điều kiện truy cập, giới hạn tần suất và quyền sử dụng nội dung của từng nguồn.
+### Phase 6 · Phân nhóm hình dạng vòng đời
 
-## 3. Pipeline tổng thể
+- **Căn theo ngày đỉnh.** Với mỗi đợt bùng phát của sự kiện, lấy chuỗi tỷ trọng từ 5 ngày trước đến 9 ngày sau đỉnh, tổng cộng 15 ngày.
+- **So sánh hình dạng.** Chuẩn hóa chuỗi để giảm ảnh hưởng của quy mô đưa tin. Phân cụm theo phương pháp kiểu K-SC, cho phép dịch tối đa một ngày khi so sánh chuỗi với tâm cụm. Chọn số cụm trong khoảng 3–6 bằng điểm silhouette có xét độ dịch.
+- **Đầu ra** gồm các chuỗi đã căn chỉnh và nhóm vòng đời. Lần chạy trong báo cáo thu được bốn nhóm, gồm tăng vọt ngắn, tăng vọt rồi giảm dần, kéo dài hoặc nhiều sóng, và tăng dần tới đỉnh. Xem [biểu đồ tâm cụm](reports/figures/p6_patterns/fig1_phase6_lifecycle_archetype_centroids.png).
 
-```text
-Historical Dataset (2023–2025) + 2026 Backfill + Periodic Crawling
-                              |
-                              v
-                 [1] Data Collection
-                              |
-                              v
-            [2] Cleaning & Data Integration
-                + Article-level Data Quality / EDA
-                              |
-                              v
-             [3] Event Detection & Tracking
-          Semantic Embedding + Entity + Time
-                   Article -> Event ID
-                              |
-                              v
-             [4] Event-level Data Analysis
-            Event ID x Date -> Daily Statistics
-                              |
-                              v
-           [5] Feature Engineering & Labeling
-               Past 7 Days -> Next 3 Days
-                              |
-                              v
-             [6] Trend Prediction (ML/DL)
-           Classification + Article Count Forecast
-                              |
-                              v
-                [7] Evaluation & Backtesting
-                              |
-                              v
-              [8] Dashboard & Periodic Updates
+### Phase 7 · Đánh giá kết quả phát hiện
+
+- **Đối chiếu tự động.** Đo mức đồng thuận giữa hai nhánh, tổng hợp các đợt theo quý và kiểm tra kết quả thay đổi ra sao khi điều chỉnh ngưỡng.
+- **Thời điểm phát hiện.** So ngày cảnh báo theo bộ lọc Kleinberg chạy tiến với ngày đỉnh của đợt được xác định hồi cứu.
+- **Chấm thủ công.** Xuất 160 đợt theo sự kiện, gồm 100 đợt xếp hạng cao nhất và 15 đợt ngoài nhóm này cho mỗi năm. Người chấm kiểm tra biểu đồ và bài gốc để xác nhận đợt bùng phát. Precision@25/50/100 được tính khi có đủ nhãn cuối cho nhóm tương ứng. Xem [hướng dẫn gán nhãn](docs/annotation_guidelines.md).
+
+### Phase 8 · Dashboard
+
+- Lọc và xem danh mục theo thời gian hoặc nhánh phân tích. Mở từng sự kiện để xem số bài, đường nền, khoảng bùng phát và các bài liên quan.
+- So sánh các nhóm vòng đời và xem kết quả đánh giá. Chế độ phát lại theo ngày lọc các sự kiện có trạng thái Kleinberg chạy tiến tại ngày chọn và có cờ burst từ phân tích hồi cứu.
+
+## Kết quả trong báo cáo
+
+- **1.079** đợt bùng phát theo sự kiện và **1.930** đợt theo thực thể hoặc cụm từ.
+- **96/100** đợt theo sự kiện xếp hạng cao nhất có tín hiệu hỗ trợ từ nhánh thực thể và cụm từ. Tỷ lệ này đo mức đồng thuận giữa hai nhánh dùng chung dữ liệu bài báo.
+- Báo cáo đã ghi kết quả kiểm tra gom cụm và chuẩn bị mẫu đánh giá burst. Bảng Precision@K còn chờ hoàn tất chấm thủ công. Xem [báo cáo cuối kỳ](reports/final_report/main.tex).
+
+## Chạy dự án
+
+Dùng Python 3.10 trở lên và `make`. Chạy từ thư mục gốc của repository.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dashboard]'
 ```
 
-## 4. Các giai đoạn triển khai
+`make pipeline` chạy Phase 2–7 từ dữ liệu nhóm đã làm sạch, bảng gán sự kiện và tập nhãn Phase 3. Các tệp dữ liệu này được lưu ngoài Git. Đặt chúng theo [`configs/paths.yaml`](configs/paths.yaml).
 
-### Phase 1 — Data Collection
-
-Tích hợp dataset lịch sử và dữ liệu crawl bổ sung. Với dữ liệu mới, ưu tiên những nguồn truy cập phù hợp như RSS, trang lưu trữ hoặc sitemap để thu thập bài báo theo lịch.
-
-**Đầu ra:** Tập dữ liệu bài báo và metadata tương ứng.
-
-### Phase 2 — Data Preprocessing & Article-level EDA
-
-Làm sạch nội dung, chuẩn hóa thời gian và nguồn báo, loại bài trùng lặp, kiểm tra bài thiếu trường quan trọng và tích hợp các nguồn vào một cấu trúc thống nhất.
-
-Thực hiện EDA ở mức bài báo: số lượng theo thời gian/nguồn, mức độ thiếu dữ liệu, tỷ lệ trùng lặp, các giai đoạn bị thiếu dữ liệu crawl. Cần phân biệt **không có bài báo** với **không thu thập được bài báo**.
-
-**Đầu ra:** Dataset bài báo sạch, kèm báo cáo chất lượng và độ phủ dữ liệu.
-
-### Phase 3 — Event Detection & Tracking (bước trọng tâm)
-
-**Mục tiêu:** Từ các bài báo độc lập, xác định những bài đang nói về **cùng một sự kiện cụ thể** và duy trì mã sự kiện khi bài mới xuất hiện. *Cùng chủ đề* không nhất thiết là *cùng sự kiện*.
-
-Ví dụ minh họa:
-
-| Bài báo | Tiêu đề rút gọn | Event ID |
-| --- | --- | --- |
-| A001 | Bão Bualoi tiến vào Biển Đông | E001 |
-| A002 | Miền Trung ứng phó bão số 10 | E001 |
-| A003 | Bão Bualoi gây mưa lớn ở Nghệ An | E001 |
-| A004 | Bão số 11 hình thành trên Biển Đông | E002 |
-| A005 | Giá vàng SJC tăng mạnh | E003 |
-
-#### Workflow dự kiến
-
-1. **Biểu diễn nội dung:** Lấy `title` kết hợp `description`/`content` khi có; sử dụng **pretrained Vietnamese/multilingual embedding model** để tạo semantic vector cho bài báo.
-2. **Trích xuất thực thể:** Sử dụng **NER (Named Entity Recognition)** để nhận diện người, tổ chức, địa điểm và các thực thể liên quan. Sau đó **Entity Matching/Resolution** để nhận biết những cách gọi khác nhau của cùng một đối tượng (nếu có đủ bằng chứng).
-3. **Tìm event ứng viên:** Đối chiếu bài mới với các event đã phát hiện, ưu tiên các event có ngữ nghĩa gần và thời gian liên quan.
-4. **Quyết định Match / New Event:** Kết hợp ba tín hiệu:
-   - **Semantic similarity:** Nội dung có thực sự tương đồng?
-   - **Entity consistency:** Có cùng người, địa điểm, tổ chức hoặc đối tượng sự kiện quan trọng không? Có mâu thuẫn thực thể nào không?
-   - **Temporal constraints:** Thời điểm bài mới có phù hợp với diễn biến của event không?
-5. **Cập nhật tracking:** Nếu match đủ tin cậy, thêm bài vào `event_id` hiện tại; nếu không phù hợp với event nào, tạo `event_id` mới. Trường hợp mơ hồ có thể giữ để kiểm tra, đồng thời cần cơ chế hiệu chỉnh/gộp event khi phát hiện nhóm sai.
-
-```text
-New Article
-    |
-    +--> Semantic Embedding
-    +--> NER & Entity Resolution
-    |
-    v
-Candidate Event Retrieval
-    |
-    v
-Semantic + Entity + Time Matching
-    |
-    +--> Match    -> Assign existing event_id
-    +--> New      -> Create new event_id
-    +--> Uncertain -> Review / temporary handling
-```
-
-**Ví dụ:** Khi đã có `E001 = Bão Bualoi`, bài báo mới về diễn biến của chính cơn bão đó có thể được gán vào `E001`; bài về một cơn bão khác phải tạo nhóm riêng, dù cả hai có tiêu đề rất giống nhau.
-
-**Phân biệt model và nhãn:** `event_id` là **mã định danh được hệ thống quản lý**, không phải lớp đầu ra cố định của một supervised classifier. Khi xuất hiện event mới, hệ thống có thể tự tạo `E004`, `E005`, ... mà không cần train lại model chỉ để thêm nhãn mới.
-
-**Hướng kỹ thuật chính đã chọn:** **Semantic Embedding + Entity Matching + Time Constraints**. Tuy nhiên, embedding model, NER, thuật toán clustering/matching, cách biểu diễn event và các ngưỡng quyết định sẽ được **nghiên cứu và lựa chọn qua thực nghiệm**, chưa chốt cứng.
-
-**Đánh giá Phase 3:** Dữ liệu nguồn chưa có nhãn sự kiện, nên nhóm dự kiến tạo **một tập ground truth nhỏ (ví dụ khoảng 500 bài, điều chỉnh theo thực tế)**. Các bài nói về cùng một sự kiện được người gán nhãn đặt cùng `event_id`; nhãn này **dùng để đánh giá/tuning**, không bắt buộc để train phương pháp unsupervised. Nên có tập development/test tách biệt và dùng các metric như **Pairwise Precision, Recall, F1**; đồng thời kiểm tra tracking bằng cách đưa bài báo vào theo trình tự thời gian.
-
-**Đầu ra:** Bảng ánh xạ **`article_id -> event_id`**, thông tin cơ bản của từng event và lịch sử cập nhật event.
-
-### Phase 4 — Event-level Data Analysis
-
-Tổng hợp các bài đã được nhóm theo **`event_id × date`** thành bảng thống kê hằng ngày, ví dụ:
-
-| event_id | date | article_count | source_count |
-| --- | --- | ---: | ---: |
-| E001 | 01/10 | 3 | 2 |
-| E001 | 02/10 | 8 | 3 |
-| E001 | 03/10 | 20 | 4 |
-
-Thực hiện phân tích vòng đời sự kiện, tốc độ tăng/giảm số lượng bài báo, thời điểm đạt đỉnh, mức độ lan rộng giữa các nguồn báo và các đặc trưng có khả năng liên quan đến xu hướng nổi bật.
-
-**Đầu ra:** Event-level dataset theo thời gian và những kết quả phân tích độc lập với mô hình dự đoán.
-
-### Phase 5 — Feature Engineering & Prediction Labeling
-
-Từ bảng event theo ngày, tạo training samples bằng **sliding window**. Mỗi sample tương ứng với **một event đã được biết tại thời điểm dự đoán `t`**.
-
-| Thành phần | Khoảng thời gian | Nội dung |
-| --- | --- | --- |
-| **Input `X`** | `t-6` → `t` (7 ngày) | Số bài từng ngày, số nguồn báo, tốc độ tăng trưởng, tuổi event, các đặc trưng thời gian; có thể thêm semantic features từ bài đã xuất hiện. |
-| **Label hồi quy** | `t+1` → `t+3` | Tổng số bài báo thực tế về event trong 3 ngày tiếp theo (`future_article_count_3d`). |
-| **Label phân loại** | `t+1` → `t+3` | Event hiện chưa nổi bật có trở thành *emerging trend* trong 3 ngày tới không (`is_emerging_next_3d`). |
-
-**Lưu ý về hai loại nhãn:** `event_id` của Phase 3 phục vụ **nhóm và theo dõi sự kiện**; `is_emerging_next_3d` và `future_article_count_3d` của Phase 5 mới là **target để train prediction model**.
-
-Định nghĩa chính xác *emerging trend* (mức tăng, số lượng bài tối thiểu, số nguồn báo, điều kiện event chưa hot tại `t`) **chưa chốt**. Nhóm sẽ xây định nghĩa dựa trên EDA và thực nghiệm, tránh đặt ngưỡng tùy ý rồi coi là chuẩn.
-
-Những event mới xuất hiện chưa đủ 7 ngày cần được xử lý nhất quán (ví dụ padding/mask và tuổi event); lựa chọn cụ thể sẽ được quyết định khi khảo sát dữ liệu.
-
-**Đầu ra:** Training dataset gồm `X` và các nhãn dự đoán cho từng `event_id`, thời điểm `t`.
-
-### Phase 6 — Trend Prediction
-
-Xây dựng và so sánh các nhóm phương pháp:
-
-- **Baseline:** Dự đoán đơn giản dựa vào mức độ đưa tin và xu hướng tăng trưởng hiện tại.
-- **Machine Learning:** Có thể thử XGBoost/LightGBM với temporal features.
-- **Deep Learning / Hybrid (nếu phù hợp):** Có thể thử GRU/LSTM, hoặc kết hợp temporal features với embedding ngữ nghĩa của event.
-
-Không mặc định deep learning tốt hơn. Mục tiêu là đánh giá **những đặc trưng và phương pháp nào thực sự giúp dự đoán tốt hơn**, nhất là việc bổ sung thông tin văn bản so với chỉ dùng số lượng bài.
-
-### Phase 7 — Evaluation & Backtesting
-
-Đánh giá cả **Event Detection & Tracking** lẫn **Trend Prediction**:
-
-| Thành phần | Hướng đánh giá |
+| Thư mục | Tệp đầu vào |
 | --- | --- |
-| Event Clustering/Tracking | Ground truth nhỏ được kiểm tra thủ công; Pairwise Precision/Recall/F1; kiểm tra bài mới có được gán đúng event. |
-| Emerging Classification | PR-AUC, F1, Precision@K / Recall@K (tùy mục tiêu sử dụng). |
-| Article Count Regression | MAE, RMSE và so sánh với baseline. |
+| `data/processed/` | `articles_clean.parquet`, `coverage_daily.csv`, `article_events.parquet`, `events.parquet` |
+| `data/annotations/event_clustering_1356/` | `gold_labels.csv`, `validation_report.json` |
 
-Sử dụng **chia train/validation/test theo thời gian** và **rolling backtesting**. Tại thời điểm dự đoán `t`, toàn bộ features và trạng thái event tracking chỉ được dựa trên thông tin đã có đến `t`; dữ liệu của `t+1` → `t+3` chỉ dùng tạo ground truth. Cần kiểm soát các sliding windows có target chồng lấn và sự khác biệt về độ phủ nguồn tin.
+```bash
+make pipeline
+python -m streamlit run dashboard/app.py
+make test
+```
 
-### Phase 8 — Dashboard & Periodic Updates
-
-Xây dựng dashboard (ví dụ bằng Streamlit/Plotly) để thể hiện:
-
-- Những event đang được ghi nhận và các bài báo liên quan.
-- Biểu đồ số lượng bài theo ngày, mức tăng trưởng và phân bố theo nguồn báo.
-- Xác suất một event trở thành *emerging trend* trong 3 ngày tiếp theo.
-- Số bài báo dự kiến xuất hiện trong 3 ngày tiếp theo.
-
-Pipeline cập nhật định kỳ: **crawl bài mới → preprocessing → cập nhật event tracking → cập nhật event features → chạy prediction model đã train → cập nhật dashboard**. Không cần train lại prediction model sau mỗi lần crawl.
-
-## 5. Những vấn đề cần tiếp tục nghiên cứu và thống nhất
-
-Các mục dưới đây **cố ý chưa chốt**, để nhóm kiểm chứng trên dữ liệu trước khi quyết định:
-
-1. **Event Detection & Tracking:** Chọn embedding/NER, thuật toán matching/clustering, cách đánh giá entity/time, ngưỡng Match/New và cách xử lý event mơ hồ hoặc trùng nhóm.
-2. **Ground truth:** Quy mô và cách chọn mẫu gán nhãn thủ công; quy tắc xác định *cùng sự kiện*; quy trình kiểm tra độ nhất quán khi gán nhãn.
-3. **Emerging trend definition:** Tiêu chí đủ nổi bật, đủ mới và thời hạn áp dụng; cách cân bằng giữa event ngắn hạn và event kéo dài.
-4. **Data coverage:** Khả năng backfill 2026, sự đầy đủ của từng nguồn và cách kiểm soát chênh lệch giữa bộ 3 nguồn và 4 nguồn.
-5. **Prediction experiments:** Bộ features, baseline, ML/DL models, protocol backtesting và các metric phù hợp với mục tiêu dashboard.
-
-## 6. Kết quả dự kiến
-
-- **Dataset bài báo đã xử lý** và thống kê chất lượng/độ phủ.
-- **Event detection & tracking pipeline** cùng kết quả đánh giá trên tập gán nhãn nhỏ.
-- **Event-level time-series dataset** và phần **EDA/temporal analysis**.
-- **Training samples và prediction labels**, kèm mô tả cách định nghĩa target.
-- **Baseline và các mô hình dự đoán** được so sánh bằng backtesting.
-- **Dashboard/demo** theo dõi sự kiện và hiển thị dự đoán cập nhật định kỳ.
-
-## 7. Nguồn tham khảo ban đầu
-
-**Dữ liệu và event detection/tracking**
-
-- [VietOnlineNews — Hugging Face Dataset](https://huggingface.co/datasets/VLUS06/VietOnlineNews)
-- [NewsTrace — News Story Evolution Tracker](https://github.com/teenatom17/NewsTrace)
-- [news-clustering — Story Clustering & Tracking](https://github.com/sidcmenon/news-clustering)
-- [ContextNews/news-pipeline](https://github.com/ContextNews/news-pipeline)
-- [Underthesea — Vietnamese NLP/NER](https://github.com/undertheseanlp/underthesea)
-- [Event-Driven News Stream Clustering using Entity-Aware Contextual Embeddings (EACL 2021)](https://aclanthology.org/2021.eacl-main.198/)
-
-**Dự đoán chuỗi thời gian**
-
-- [MLForecast](https://github.com/Nixtla/mlforecast)
-- [NeuralForecast](https://github.com/Nixtla/neuralforecast)
-
-> **Ghi chú:** Các repo/paper trên là nguồn nghiên cứu, không phải danh sách công nghệ bắt buộc. Nhóm sẽ lựa chọn phương pháp cụ thể sau khi kiểm tra dữ liệu và đánh giá thực nghiệm.
+Các đầu ra chính trong `data/processed/` gồm chuỗi theo ngày ở `timeseries/`, danh mục `trends/trend_catalog.parquet` và bảng phân nhóm `patterns/trend_lifecycle_clusters.parquet`. Báo cáo đánh giá Phase 7 nằm ở `data/interim/phase7_evaluation_summary.json`.
