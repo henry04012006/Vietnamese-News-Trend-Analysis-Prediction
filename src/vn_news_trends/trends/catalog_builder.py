@@ -23,6 +23,7 @@ from vn_news_trends.trends.definition import (
 )
 from vn_news_trends.trends.episode_segmenter import segment_burst_episodes_1d
 from vn_news_trends.trends.kleinberg import kleinberg_2state_1d, kleinberg_2state_2d
+from vn_news_trends.trends.negbin_surprise import negbin_surprise_score
 from vn_news_trends.trends.poisson_surprise import poisson_surprise_score
 from vn_news_trends.trends.robust_zscore import (
     causal_robust_zscore_1d,
@@ -75,10 +76,20 @@ def detect_event_branch_trends(
     dates_all = ev_ts["date"].to_numpy()
     eids_all = ev_ts["event_id"].to_numpy()
 
-    # Global vectorized Poisson surprise & lift ratio
-    surprise_all = poisson_surprise_score(
+    # Global vectorized surprise (Poisson canonical or NB2) & lift ratio
+    poisson_all = poisson_surprise_score(
         y_all, lam_all, valid_all, min_expected_lambda=params.min_expected_lambda
     )
+    if params.detector == "negbin":
+        surprise_all = negbin_surprise_score(
+            y_all,
+            lam_all,
+            valid_all,
+            dispersion_alpha=params.negbin_dispersion_alpha,
+            min_expected_lambda=params.min_expected_lambda,
+        )
+    else:
+        surprise_all = poisson_all
     lift_all = compute_lift_ratio(
         y_all, lam_all, valid_all, min_expected_lambda=params.min_expected_lambda
     )
@@ -172,7 +183,9 @@ def detect_event_branch_trends(
                 episodes.append(ep)
 
     ev_ts["lift_ratio"] = lift_all
-    ev_ts["poisson_surprise"] = surprise_all
+    ev_ts["poisson_surprise"] = poisson_all
+    if params.detector == "negbin":
+        ev_ts["negbin_surprise"] = surprise_all
     ev_ts["robust_zscore"] = rob_z_all
     ev_ts["kleinberg_state"] = kl_vit_all
     ev_ts["kleinberg_state_online"] = kl_onl_all
@@ -203,9 +216,19 @@ def detect_term_branch_trends(
     Lam = df_term_ts["expected_baseline"].to_numpy(dtype=np.float32).reshape(M, T)
     V_mat = np.broadcast_to(valid_1d[None, :], (M, T))
 
-    Surprise = poisson_surprise_score(
+    PoissonSurprise = poisson_surprise_score(
         Y, Lam, V_mat, min_expected_lambda=params.min_expected_lambda
     )
+    if params.detector == "negbin":
+        Surprise = negbin_surprise_score(
+            Y,
+            Lam,
+            V_mat,
+            dispersion_alpha=params.negbin_dispersion_alpha,
+            min_expected_lambda=params.min_expected_lambda,
+        )
+    else:
+        Surprise = PoissonSurprise
     Lift = compute_lift_ratio(
         Y, Lam, V_mat, min_expected_lambda=params.min_expected_lambda
     )
@@ -282,7 +305,12 @@ def detect_term_branch_trends(
             "volume_share": VS[burst_term_rows].ravel(),
             "expected_baseline": Lam[burst_term_rows].ravel(),
             "lift_ratio": Lift[burst_term_rows].ravel(),
-            "poisson_surprise": Surprise[burst_term_rows].ravel(),
+            "poisson_surprise": PoissonSurprise[burst_term_rows].ravel(),
+            **(
+                {"negbin_surprise": Surprise[burst_term_rows].ravel()}
+                if params.detector == "negbin"
+                else {}
+            ),
             "robust_zscore": RobZ[burst_term_rows].ravel(),
             "kleinberg_state": Vit[burst_term_rows].ravel(),
             "kleinberg_state_online": Onl[burst_term_rows].ravel(),
