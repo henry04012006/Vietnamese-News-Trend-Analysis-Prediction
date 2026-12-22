@@ -24,6 +24,7 @@ dashboard = ["streamlit>=1.35", "plotly>=5.22"]
 patterns = ["tslearn>=0.6"]
 reranker = ["torch>=2.2", "transformers>=4.38", "sentencepiece>=0.1.99"]
 ablation = ["openpyxl>=3.1,<4"]
+sensitivity = ["tabulate>=0.9"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

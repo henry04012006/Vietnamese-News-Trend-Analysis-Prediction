@@ -89,3 +89,18 @@ make test
 ```
 
 Các đầu ra chính trong `data/processed/` gồm chuỗi theo ngày ở `timeseries/`, danh mục `trends/trend_catalog.parquet` và bảng phân nhóm `patterns/trend_lifecycle_clusters.parquet`. Báo cáo đánh giá Phase 7 nằm ở `data/interim/phase7_evaluation_summary.json`.
+
+## Chạy lại sensitivity và ablation
+
+Chạy `make pipeline` để chuẩn bị dữ liệu cho hai thí nghiệm.
+
+- **Sensitivity** thay từng tham số một trên cấu hình gốc. Kết quả tổng hợp nằm ở `reports/phase_summaries/p5_sensitivity_oat.csv`. Xem [bàn giao sensitivity](reports/handoff/p2_sensitivity.md).
+- **Ablation** bỏ từng điều kiện phát hiện hoặc tắt bước nối ngày để đo ảnh hưởng lên các đợt bùng phát. Chạy thử với `--smoke` trước. Khi chạy trên toàn bộ dữ liệu, bỏ `--smoke` và dùng một `--run-id` mới. Xem [hướng dẫn ablation](docs/experiment_status.md).
+
+```bash
+python -m pip install -e '.[sensitivity,ablation]'
+python scripts/05b_sensitivity_analysis.py
+python scripts/run_ablation.py --run-id main-smoke --smoke
+```
+
+Dùng bảng nhãn Phase 7 để đánh giá các đợt được phát hiện. Kết quả tự động vẫn có thể chạy trong khi chờ hoàn tất nhãn thủ công.
