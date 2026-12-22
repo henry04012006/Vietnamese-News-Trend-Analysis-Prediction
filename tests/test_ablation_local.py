@@ -21,7 +21,9 @@ from relocate_ablation import relocate
 
 class LocalAblationTest(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(dir=ROOT / 'results/ablation')
+        runs_root = ROOT / 'results/ablation'
+        runs_root.mkdir(parents=True, exist_ok=True)
+        tmp = tempfile.TemporaryDirectory(dir=runs_root)
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
