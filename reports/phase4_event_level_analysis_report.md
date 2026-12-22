@@ -1,4 +1,6 @@
-# Báo Cáo Phase 4: Event-Level Data Analysis & Daily Aggregation
+# Báo cáo lịch sử · Event-Level Data Analysis & Daily Aggregation
+
+> Tài liệu này ghi lại pipeline Phase 4 cũ. Pipeline hiện tại dùng `make p4` để tạo các bảng trong `data/processed/timeseries/`. Các đường dẫn code và kết quả bên dưới thuộc phiên bản lịch sử.
 
 Báo cáo này tổng hợp toàn bộ kết quả thực nghiệm của **Phase 4 — Event-level Data Analysis** trên tập dữ liệu tin tức đa nguồn (**463.995 bài báo** từ *Thanh Niên*, *Tuổi Trẻ*, *VietnamNet* trong giai đoạn `01/01/2023 – 07/11/2026`, tương ứng **1.407 ngày liên tục**).
 

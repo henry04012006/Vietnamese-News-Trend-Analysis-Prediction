@@ -55,9 +55,7 @@ def main() -> None:
     print(f"[1/5] Loaded artifacts in {time.time() - t0:.2f}s")
 
     # 1. Generate (or preserve if already partially annotated!) human Precision@K sample CSV
-    sample_csv_path = (
-        paths["annotations_dir"] / "trend_precision_samples" / "phase7_trend_precision_160.csv"
-    )
+    sample_csv_path = paths["phase7_review_sample"]
     ensure_parent_dir(sample_csv_path)
     snapshot_path = sample_csv_path.with_suffix('.manifest.json')
     catalog_hash = hashlib.sha256(paths['trend_catalog'].read_bytes()).hexdigest()

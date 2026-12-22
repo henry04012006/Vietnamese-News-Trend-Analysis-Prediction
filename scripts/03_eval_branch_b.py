@@ -32,7 +32,7 @@ def main() -> None:
         raise ValueError("Gold contains unresolved annotations")
 
     master = pd.read_csv(
-        PROJECT_ROOT / "data/phase3_annotation_1356.csv",
+        paths["phase3_sample"],
         usecols=["article_id", "sample_id", "date"], dtype=str,
     )
     if set(gold["article_id"]) != set(master["article_id"]):
@@ -84,7 +84,7 @@ def main() -> None:
     }
     write_json(result, paths["phase3_clustering_evaluation"])
     merged.drop(columns="_merge").sort_values("sample_id").to_csv(
-        gold_path.parent / "evaluation_alignment.csv", index=False, encoding="utf-8-sig"
+        paths["phase3_evaluation_alignment"], index=False, encoding="utf-8-sig"
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
 

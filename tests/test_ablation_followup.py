@@ -89,6 +89,8 @@ class ConfigTest(unittest.TestCase):
             section, entry = key.split('.')
             self.assertEqual(getattr(p, field), raw[section][entry])
         self.assertEqual(spec['surprise_threshold'], -math.log10(raw['poisson_surprise']['alpha']))
+        self.assertEqual(p.detector, 'poisson')
+        self.assertEqual(spec['trend_definition'], read(ROOT/'configs/ablation_reference.json')['trend_definition'])
 
     def test_eligibility_policy(self):
         ref = read(ROOT/'configs/ablation_reference.json')

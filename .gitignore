@@ -43,7 +43,6 @@ env/
 data/*
 !data/processed/
 data/processed/*
-!data/processed/README.md
 !data/processed/articles_clean_report.json
 !data/processed/events_config.json
 
@@ -51,6 +50,7 @@ data/processed/*
 *.parquet
 *.parquet.tmp
 *.csv
+!/reports/handoff/news-survey/comparison_matrix.csv
 *.jsonl
 *.npy
 *.npz

@@ -47,7 +47,7 @@ def original_evidence(articles, key):
 
 
 def historical_labels(paths, source, run, dependency_records):
-    template = paths["annotations_dir"] / "trend_precision_samples/phase7_trend_precision_160.csv"
+    template = paths["phase7_review_sample"]
     snapshot = template.with_suffix(".manifest.json")
     frozen = paths["trend_catalog"]
     sources = {p.name: file_record(p) for p in (source, template, snapshot, frozen)}
@@ -55,6 +55,14 @@ def historical_labels(paths, source, run, dependency_records):
     labels, parsing = ann.load_workbook(source)
     manifest = read(snapshot)
     digest = sources[frozen.name]['sha256']
+    decisions_path = template.with_name("phase7_adjudication.json")
+    approved = {}
+    if decisions_path.is_file():
+        decisions = read(decisions_path)
+        if (decisions["workbook_sha256"], decisions["catalog_sha256"]) == (
+                sources[source.name]["sha256"], digest):
+            approved = decisions["user_decisions"]
+            sources[decisions_path.name] = file_record(decisions_path)
     cat = pd.read_parquet(frozen).query("branch == 'event'")
     if cat.duplicated(KEY).any():
         raise ValueError('Duplicate frozen catalog episode keys')
@@ -74,7 +82,8 @@ def historical_labels(paths, source, run, dependency_records):
                               for col in ("label_primary", "label_secondary", "label_final")},
              "primary_ungraded": int(labels.label_primary.eq("").sum()),
              "dual_binary": 0, "disagreements": 0, "unresolved_disagreements": 0,
-             "verified_content": 0, "mismatches": [], 'verified_display_conversions': []}
+             "verified_content": 0, "mismatches": [], "accepted_url_differences": [],
+             'verified_display_conversions': []}
     result, rows = {}, []
     for k, row in zip(keys(labels), labels.to_dict("records")):
         a, b = (binary(row[field]) for field in ann.LABELS[:2])
@@ -105,6 +114,14 @@ def historical_labels(paths, source, run, dependency_records):
         if k[0] not in articles or original_evidence(articles, k) != tuple(tpl[c] for c in ann.TEXT_EVIDENCE[-2:]):
             differences.append('reconstructed_titles_or_urls')
         same = not differences
+        decision = approved.get(row["sample_order"], {})
+        accepted_url = (differences == ["sample_urls"] and y is not None
+                        and decision.get("accepted_evidence_difference") == "sample_urls"
+                        and decision.get("accepted_label") == y)
+        usable = same or accepted_url
+        if accepted_url:
+            stats["accepted_url_differences"].append(int(row["sample_order"]))
+            resolution = "user_accepted_url_difference"
         if converted and 'catalog_snapshot' not in differences:
             stats['verified_display_conversions'].append({'sample_order': int(row['sample_order']), 'rules': converted})
         stats["verified_content"] += same
@@ -112,11 +129,11 @@ def historical_labels(paths, source, run, dependency_records):
             stats['mismatches'].append({'sample_order': int(row['sample_order']), 'fields': differences})
         if reusable:
             fields = tuple(base[c] for c in (*EVIDENCE, 'name')) if base else None
-            result[k] = (y if same else None, fields, resolution if same else 'evidence_mismatch')
+            result[k] = (y if usable else None, fields, resolution if usable else 'evidence_mismatch')
         rows.append(dict(zip(KEY, k), source_row=int(row["sample_order"]),
                          trend_id_audit_only=row["trend_id"], label_primary=row["label_primary"],
                          label_secondary=row["label_secondary"], label_final_source=row.get("label_final", ""),
-                         usable_label=y if same and reusable else None, verified_content=same,
+                         usable_label=y if usable and reusable else None, verified_content=same,
                          resolution=resolution, mismatch_fields='|'.join(differences)))
     stats["usable_labels"] = sum(y is not None for y, _, _ in result.values())
     return result, stats, rows
@@ -168,17 +185,9 @@ def evaluate(source, paths, supplemental, out, workbook=None, batch_manifest=Non
     if run.get('smoke'):
         raise ValueError('Smoke outputs are not eligible for Phase 7 evaluation')
     if workbook is None:
-        data_root = paths['annotations_dir'].parent
-        preferred = paths['annotations_dir'] / ann.WORKBOOK
-        matches = [preferred] if preferred.is_file() else sorted(data_root.rglob(ann.WORKBOOK))
-        if not matches:
-            matches = sorted(p for p in ROOT.glob('**/' + ann.WORKBOOK)
-                             if not {'.git', '.venv', 'results'} & set(p.relative_to(ROOT).parts))
-        if len(matches) != 1:
-            raise ValueError(f'Expected one {ann.WORKBOOK}; pass --phase7-xlsx explicitly; found {len(matches)}')
-        workbook = matches[0]
+        workbook = paths['phase7_workbook']
     if workbook.suffix.lower() != '.xlsx' or not workbook.is_file():
-        raise ValueError('An existing Phase 7 .xlsx is required (no CSV fallback)')
+        raise ValueError(f'Phase 7 workbook not found at {workbook}; pass --phase7-xlsx for a different file')
     if bool(supplemental) != bool(batch_manifest):
         raise ValueError('Legacy supplemental provenance unverified: supply a v2 --batch-manifest and its completed CSV; otherwise re-review')
     dependencies = {k: file_record(paths[k]) for k in ('articles_clean', 'article_events', 'article_routine_flags')}
@@ -201,7 +210,7 @@ def evaluate(source, paths, supplemental, out, workbook=None, batch_manifest=Non
     origin = keys(base)
     origin_set = set(origin)
     cutoff = max(cfg["episode_k"])
-    template = paths['annotations_dir'] / 'trend_precision_samples/phase7_trend_precision_160.csv'
+    template = paths["phase7_review_sample"]
     sample = ann.validate([ann.normalize(r) for r in csv(template).to_dict('records')])
     audit['template_top_membership_matches_full'] = {k: set(keys(sample.head(k))) == set(origin[:k]) for k in cfg['episode_k']}
     audit['template_top_order_matches_full'] = {k: keys(sample.head(k)) == origin[:k] for k in cfg['episode_k']}
@@ -376,7 +385,7 @@ def make_batch(run, paths, pool, seed, dependencies, source_hash):
     batch = batch.sample(frac=1, random_state=seed).reset_index(drop=True)
     items = {r: {'key': list(pool[r][0]), 'evidence_sha256': ann.digest([pool[r][0], fields])}
              for r, *fields in rows}
-    criteria = paths['annotations_dir'] / 'trend_precision_samples/README.md'
+    criteria = ROOT / "docs/phase7_review_criteria.txt"
     manifest = {'schema_version': 2, 'source_run': run.name, 'source_manifest_sha256': source_hash,
                 'dependencies_sha256': {k: v['sha256'] for k, v in dependencies.items()},
                 'generator_sha256': BATCH_GENERATOR,

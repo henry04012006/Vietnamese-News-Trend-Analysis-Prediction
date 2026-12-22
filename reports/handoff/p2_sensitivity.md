@@ -18,14 +18,14 @@ Thực nghiệm one-at-a-time trên 5 tham số được giao: Kleinberg `s`, li
   | Số bài tối thiểu | 3 | 2 · 4 · 5 |
   | Prior `p0` | 0,002 | 0,0005 · 0,001 · 0,0015 · 0,003 · 0,004 · 0,008 |
 
-- **Chạy lại:** cần đầu ra p2–p4, sau đó chạy `PYTHONPATH=src python3 scripts/05b_sensitivity_analysis.py --labels data/interim/phase7_labels_160.csv`. Mất khoảng 8 phút.
+- **Chạy lại:** cần đầu ra p2–p4, sau đó chạy `python scripts/05b_sensitivity_analysis.py --labels data/interim/phase7_review/phase7_trend_precision_160.csv`. Mất khoảng 8 phút.
 - **Đầu ra:**
   - `reports/phase_summaries/p5_sensitivity_oat.csv`, đủ cột
   - `reports/phase_summaries/p5_sensitivity_oat.md`
-  - `reports/final_report/figures/fig11_sensitivity_oat.png`
+  - `reports/figures/p5_trends/fig3_phase5_sensitivity_oat.png` được tạo bởi script. Bản dùng cho Overleaf được lưu tại `reports/final_report/figures/fig11_sensitivity_oat.png`.
   - Catalog event của từng mức ở `data/interim/sensitivity/`
 - **Cách khớp episode:** hai episode khớp nhau khi cùng event và khoảng `[onset, end]` giao nhau. Top-K overlap là tỉ lệ episode thuộc Top-K gốc vẫn nằm trong Top-K của mức thử.
-- **Nhãn Phase 7:** dùng `phase7_trend_precision_160_merged_final.xlsx`, chuyển sang CSV ở `data/interim/phase7_labels_160.csv`. Lấy `label_primary`: 160 episode, 145 nhãn 1, 15 nhãn 0. Cả 160 episode đều khớp được với bản chạy lại. Nhãn được chuyển sang mức thử qua phép khớp khoảng ngày nêu trên. Các cột: `labeled_precision_pct`, `tp_retained_pct`, `fp_removed_pct` (cùng cách tính với bảng Poisson vs NB2 của người 6) và `P@K_labeled`.
+- **Nhãn Phase 7:** dùng `phase7_trend_precision_160_merged_final.xlsx`. Lần chạy bàn giao dùng bản CSV chuyển đổi riêng và lấy `label_primary`: 160 episode, 145 nhãn 1, 15 nhãn 0. Cả 160 episode đều khớp được với bản chạy lại. Nhãn được chuyển sang mức thử qua phép khớp khoảng ngày nêu trên. Các cột: `labeled_precision_pct`, `tp_retained_pct`, `fp_removed_pct` (cùng cách tính với bảng Poisson vs NB2 của người 6) và `P@K_labeled`.
 
 ## Kết quả chính (tiếng Việt)
 

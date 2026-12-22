@@ -23,7 +23,7 @@ STEPS = [
 def main() -> None:
     paths = get_paths()
     required = ["articles_clean", "coverage_daily", "article_events", "events",
-                "phase3_gold_labels", "phase3_annotation_validation"]
+                "phase3_sample", "phase3_gold_labels", "phase3_annotation_validation"]
     missing = [str(paths[k]) for k in required if not paths[k].is_file()]
     if missing:
         raise FileNotFoundError("Missing required inputs:\n" + "\n".join(missing))

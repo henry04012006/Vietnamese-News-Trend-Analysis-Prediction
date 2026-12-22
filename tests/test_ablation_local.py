@@ -104,10 +104,9 @@ class LocalAblationTest(unittest.TestCase):
         full.mkdir(parents=True)
         annotations = root / 'annotations/trend_precision_samples'
         annotations.mkdir(parents=True)
-        (annotations / 'README.md').write_text('synthetic criteria')
         day = '2025-01-01'
         ids = [f'E{i}' for i in range(7)]
-        paths = {'annotations_dir': annotations.parent, 'trend_catalog': full / 'trend_catalog.parquet'}
+        paths = {'trend_catalog': full / 'trend_catalog.parquet'}
         cols = dict(onset_date=day, end_date=day, peak_date=day, year=2025, duration_days=1,
                     total_burst_articles=4, peak_daily_articles=4, n_sources=1, burst_weight=1.5)
         catalog = [dict(object_id=e, branch='event', name=e, cross_branch_confirmed=False, **cols) for e in ids]
@@ -119,13 +118,16 @@ class LocalAblationTest(unittest.TestCase):
                             'article_routine_flags': dict(is_routine=False)}.items():
             paths[name] = root / f'{name}.parquet'
             pd.DataFrame(dict(article_id=ids, **cols_)).to_parquet(paths[name])
-        template = annotations / 'phase7_trend_precision_160.csv'
+        template = root / 'interim/phase7_review/phase7_trend_precision_160.csv'
+        template.parent.mkdir(parents=True)
+        paths['phase7_review_sample'] = template
         sample = dict(event_id='E0', trend_id='fixture-0', sample_order=1, sample_pool='top_025',
                       event_name='E0', archetype_name='', cross_branch_confirmed='false', confirmed_links='',
                       sample_article_titles=f'[{day} | paper] E0', sample_urls='E0', label_primary='', label_secondary='', **cols)
         pd.DataFrame([sample]).to_csv(template, index=False)
         runner.save(template.with_suffix('.manifest.json'), {'samples': 1, 'catalog_sha256': runner.sha(paths['trend_catalog'])})
         workbook = annotations / ann.WORKBOOK
+        paths['phase7_workbook'] = workbook
         wb = Workbook()
         wb.active.append(list(sample))
         wb.active.append(list(sample.values()))
@@ -141,7 +143,7 @@ class LocalAblationTest(unittest.TestCase):
         def evaluate(name, *supplemental, manifest=None):
             out = root / name
             args = ['run_ablation.py', '--run-id', 'frozen', '--runs-root', str(root), '--evaluate-only',
-                    '--evaluation-out', str(out), '--phase7-xlsx', str(workbook)]
+                    '--evaluation-out', str(out)]
             if manifest:
                 args += ['--batch-manifest', str(manifest)]
             for file in supplemental:

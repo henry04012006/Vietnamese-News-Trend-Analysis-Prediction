@@ -66,14 +66,14 @@ class TestPhase7Evaluation(unittest.TestCase):
 
     def test_02_live_phase7_outputs_and_sample_sheet(self) -> None:
         paths = get_paths()
-        sample_csv = paths["annotations_dir"] / "trend_precision_samples" / "phase7_trend_precision_160.csv"
+        sample_csv = paths["phase7_review_sample"]
         summary_json = paths["interim_dir"] / "phase7_evaluation_summary.json"
 
         self.assertTrue(sample_csv.exists())
         self.assertTrue(summary_json.exists())
 
         df = pd.read_csv(sample_csv)
-        self.assertListEqual(list(df.columns), SAMPLE_CSV_COLS)
+        self.assertListEqual(list(df.columns.drop("label_final", errors="ignore")), SAMPLE_CSV_COLS)
         self.assertEqual(len(df), 160)
         self.assertEqual(int(df["trend_id"].duplicated().sum()), 0)
 

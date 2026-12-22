@@ -1,10 +1,4 @@
-"""Phase 8: Interactive Streamlit + Plotly Dashboard for Vietnamese News Trend Analysis.
-
-Run with:
-    PYTHONPATH=src /usr/local/bin/python3.13 -m streamlit run dashboard/app.py
-or:
-    make dashboard
-"""
+"""Phase 8 dashboard for Vietnamese News Burst Detection. Run with make dashboard."""
 
 from __future__ import annotations
 
@@ -412,10 +406,9 @@ def _render_tab_validation_and_replay(bundle: dict) -> None:
     bursts_ev = bundle["bursts_event"]
     catalog = bundle["catalog"]
 
-    st.subheader("1. Mô phỏng Vận hành Trực tuyến theo Ngày (Daily Causal Replay)")
+    st.subheader("1. Phát lại cảnh báo theo ngày")
     st.caption(
-        "Chọn một ngày bất kỳ t: hệ thống chỉ dùng bộ lọc nhân quả tiến (`kleinberg_state_online == 1` tính đến đúng ngày t) "
-        "để phát cảnh báo Trend đang bùng phát trong ngày đó — không dùng bất kỳ thông tin nào sau ngày t."
+        "Danh sách kết hợp trạng thái Kleinberg chạy tiến tại ngày chọn với cờ burst từ phân tích hồi cứu."
     )
     replay_date = st.date_input(
         "Chọn ngày mô phỏng cảnh báo (As-of Date t)",
@@ -440,7 +433,7 @@ def _render_tab_validation_and_replay(bundle: dict) -> None:
 
     col1, col2 = st.columns(2)
     with col1:
-        st.markdown("**Rolling-Origin 16 Quý (2023Q1–2026Q4)**")
+        st.markdown("**Tổng hợp danh mục hồi cứu theo quý (2023Q1–2026Q4)**")
         if q_rows:
             q_df = pd.DataFrame(q_rows)
             fig_q = make_subplots(specs=[[{"secondary_y": True}]])
@@ -495,7 +488,7 @@ def main() -> None:
         query=filters["query"],
     )
 
-    st.title("Vietnamese News Trend Analysis — Unsupervised Time-Series Dashboard")
+    st.title("Vietnamese News Burst Detection")
     tab1, tab2, tab3, tab4 = st.tabs([
         "📊 Tổng quan & Trend Catalog",
         "🔍 Giải phẫu Đột biến & Bài báo gốc",

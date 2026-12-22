@@ -6,7 +6,7 @@ Giữ **1.356 bài**, mỗi bài có một người chấm chính; **272 bài (~
 người chấm chéo độc lập. Tổng **1.628 lượt chấm**. Nhãn dùng để kiểm chứng;
 không dùng tập kiểm chứng để chỉnh ngưỡng phát hiện trend.
 
-**File:** [phase3_annotation_1356.csv](../data/phase3_annotation_1356.csv), gồm
+**File:** [phase3_annotation_1356.csv](../data/annotations/event_clustering_1356/phase3_annotation_1356.csv), gồm
 663 bài ngày 10/03/2026 và 693 bài ngày 15/06/2026. Đây là đợt gán nhãn hiện tại;
 chưa mở rộng mẫu. Nhập CSV lên Google Sheets để làm chung hoặc mở bằng Excel.
 
@@ -81,7 +81,7 @@ Mỗi mẫu là **một sự kiện trong một khoảng ngày**. Hãy kiểm tr
 
 ### Cách chấm
 
-1. Mở [trang phân công](../data/annotations/trend_precision_samples/reviewers/index.html) và chọn đúng mã. Xem khoảng ngày, cột xanh (số bài) so với đường đỏ (mức nền) và tiêu đề bài báo. Mở bài gốc nếu tiêu đề chưa đủ rõ. Vùng xám là ngày thiếu dữ liệu.
+1. Sau khi Phase 7 xuất trang chấm, mở `data/interim/phase7_review/reviewers/index.html` và chọn đúng mã. Xem khoảng ngày, cột xanh (số bài) so với đường đỏ (mức nền) và tiêu đề bài báo. Mở bài gốc nếu tiêu đề chưa đủ rõ. Vùng xám là ngày thiếu dữ liệu.
 2. Chọn **`1`** nếu các bài cùng một sự vụ và lượng bài tăng rõ trong khoảng đó. Chọn **`0`** nếu có bằng chứng báo nhầm, ví dụ gộp nhiều sự vụ, chỉ là tin định kỳ hoặc không thấy đợt tăng. Chọn **`CHUA_RO`** nếu thiếu bằng chứng. Ghi một câu lý do cho nhãn `0` và `CHUA_RO`.
 3. Chấm độc lập, mỗi mẫu một nhãn. Chấm xong bấm **Tải kết quả CSV** và gửi file `P7-*_phase7_reviews.csv` cho N7.
 

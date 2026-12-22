@@ -1,5 +1,4 @@
 """Strict, explicit configuration resolution for new ablation runs."""
-from dataclasses import asdict
 import hashlib
 import math
 from pathlib import Path
@@ -70,6 +69,11 @@ def number(key, value, rule):
     return kind(value)
 
 
+def poisson_settings(params):
+    # Keep the Poisson ablation manifest compatible with the frozen reference.
+    return {field: getattr(params, field) for field, *_ in TREND.values()}
+
+
 def resolve(root, experiment=None, cli=()):
     sources, edits, values, origins = {}, [], {}, {}
 
@@ -90,6 +94,9 @@ def resolve(root, experiment=None, cli=()):
     for name in ('trend_detection', 'timeseries', 'evaluation'):
         path = root / 'configs' / f'{name}.yaml'
         raw = read_file(path)
+        if name == 'trend_detection' and 'negbin_surprise' in raw:
+            # NB2 has its own comparison script. Ablation varies the Poisson reference.
+            raw = {key: value for key, value in raw.items() if key != 'negbin_surprise'}
         if name == 'evaluation':
             raw = {'cross_branch': raw['cross_branch']} if 'cross_branch' in raw else {}
         layer = flatten(raw, 'trend_detection.' if name == 'trend_detection' else '')
@@ -115,7 +122,7 @@ def resolve(root, experiment=None, cli=()):
             raise ValueError(f'timeseries.{key}: only {supported!r} supported by Phase 4 implementation')
         phase4[key] = supported
     tol = number('cross_branch.time_tolerance_days', values['cross_branch.time_tolerance_days'], (int, 0, None, False, False))
-    return params, {'trend_definition': asdict(params), 'surprise_threshold': params.surprise_threshold,
+    return params, {'trend_definition': poisson_settings(params), 'surprise_threshold': params.surprise_threshold,
                     'timeseries': phase4, 'time_tolerance_days': tol, 'sources_sha256': sources,
                     'resolved_from': origins, 'overrides': edits,
                     'inactive': {'zscore_threshold': 'diagnostic only; not read by the detector'}}

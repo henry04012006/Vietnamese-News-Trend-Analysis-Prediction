@@ -14,7 +14,7 @@ Thứ tự thực hiện: kiểm XLSX và evidence gốc, khóa provenance và t
 
 ## Dữ liệu và luồng chạy
 
-Root đã kiểm tra: `data/` trong workspace; đường dẫn chuẩn khớp `configs/paths.yaml`. Runner tự thử `Data/data` khi thiếu panel ở `data/`, hoặc nhận `--data-root`. Bản tải ZIP không có `.git`: manifest lưu SHA-256 thay vì bịa commit. Dùng `.venv` Python 3.13 và dependencies từ `pyproject.toml`; không dùng nhóm tùy chọn dashboard/patterns.
+Root đã kiểm tra: `data/` trong workspace; đường dẫn chuẩn khớp `configs/paths.yaml`. Runner dùng đường dẫn trong `configs/paths.yaml`. Chỉ định `--data-root` khi dùng bộ dữ liệu ở thư mục khác. Bản tải ZIP không có `.git`: manifest lưu SHA-256 thay vì bịa commit. Dùng `.venv` Python 3.13 và dependencies từ `pyproject.toml`; không dùng nhóm tùy chọn dashboard/patterns.
 
 Luồng đã xác minh: Phase 2 coverage/routine → Phase 3 assignments cố định và term extraction → Phase 4 panel + baseline → Phase 5 ngày burst và episode → Phase 6 mô tả hình thái (không cần cho ablation) → Phase 7 đánh giá nhãn. Cả ba panel Phase 4 đã có, không dựng lại. Không chạy script Phase 7 gốc vì có chức năng xuất mẫu. README gốc và phần Phase 5/6 của README dữ liệu mô tả định hướng dự báo ba ngày; script/code của nhánh hiện tại phát hiện burst hồi cứu, không train model dự báo. Phase 7 hiện chỉ gom thống kê theo quý của một catalog, không rolling-origin. Link `final_report/main.tex` trong phân công không đúng: file thực tế là `reports/final_report/main.tex`.
 
@@ -37,7 +37,7 @@ Năm ngày mask: 25/01/2023, 13–15/05/2026 và 07/11/2026; không có bất đ
 
 ## Nhãn Phase 7
 
-- CSV đã chấm nằm ở `data/phase7_trend_precision_160 - phase7_trend_precision_160_new.csv`; CSV dưới `data/annotations/trend_precision_samples/` là mẫu gốc 160 dòng chưa chấm. Hai file không ghi đè. Manifest mẫu gốc khớp SHA-256 của catalog baseline.
+- Trong lần kiểm tra trước khi sắp xếp lại dữ liệu, CSV đã chấm nằm ở `data/phase7_trend_precision_160 - phase7_trend_precision_160_new.csv`; CSV dưới `data/annotations/trend_precision_samples/` là mẫu gốc 160 dòng chưa chấm. Hai file không ghi đè. Manifest mẫu gốc khớp SHA-256 của catalog baseline.
 - Evaluator gốc đọc `label_primary`, `label_secondary`, dùng `label_final` nếu có; nhóm Top-K xác định qua `sample_pool` và `sample_order`. README Phase 7 cho phép `0`, `1`, `CHUA_RO`; `CHUA_RO` không phải nhãn nhị phân. Export thực tế có 159 primary nhị phân (126 dương, 33 âm), 1 trống; 13 secondary nhị phân (12 dương, 1 âm), 147 trống. Trong 32 mẫu được chấm chéo, 19 chưa có nhãn secondary. Có 1 bất đồng nhị phân, chưa có `label_final` để xử lý; không có `CHUA_RO` trong export.
 - Đối chiếu 160/160 khóa event + onset/end, đỉnh, thời lượng, số bài và số nguồn. `burst_weight` mẫu gốc làm tròn 3 số thập phân (sai khác tối đa 0,0005 với catalog); năm ô export thêm số `0` đứng đầu nhưng giá trị số không đổi. Một dòng (sample order 4) thay URL minh chứng nên cách ly dù khóa khớp. Các dòng còn lại giữ nguyên tiêu đề và URL minh chứng. Sau khi loại URL không khớp, bất đồng chưa xử lý và nhãn trống, còn 157 nhãn dùng được trên 160 mẫu gốc.
 - Không dùng `trend_id` để chuyển nhãn; cột này chỉ lưu để audit. Chỉ chuyển nhãn cho episode có cùng khóa và cùng thuộc tính minh chứng, không chuyển khi đổi biên dù trùng event. Theo evaluator gốc, primary vẫn dùng được nếu chưa có secondary và chưa biết bất đồng; điều này không tương đương adjudication. Quy tắc chuyển, hash các file nguồn và dòng nào loại lưu ở `label_audit.json` và `verified_historical_labels.csv` trong run chính.

@@ -62,7 +62,7 @@ Use Python 3.10 or later from the repository root. Place the shared inputs at th
 | --- | --- |
 | `processed/articles_clean.parquet` | Headlines and leads |
 | `processed/article_events.parquet` | Publication times, original decisions and candidate events |
-| `phase3_annotation_1356.csv` | Article IDs, sample IDs and dates |
+| `annotations/event_clustering_1356/phase3_annotation_1356.csv` | Article IDs, sample IDs and dates |
 | `annotations/event_clustering_1356/gold_labels.csv` | Consolidated reference labels |
 | `annotations/event_clustering_1356/validation_report.json` | Expected sample size and gold-file checksum |
 

@@ -8,7 +8,7 @@ Poisson to Negative Binomial (NB2).
 
 Usage:
     python scripts/05b_compare_poisson_vs_negbin.py
-    python scripts/05b_compare_poisson_vs_negbin.py --data-dir ../Data --phase7-csv "../Data/phase7_trend_precision_160 - phase7_trend_precision_160_new.csv"
+    python scripts/05b_compare_poisson_vs_negbin.py --output-dir results/negbin
 """
 
 from __future__ import annotations
@@ -158,8 +158,11 @@ def evaluate_run(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare Poisson vs. Negative Binomial in Phase 5.")
     parser.add_argument("--data-dir", type=Path, default=None, help="Override data directory path.")
-    parser.add_argument("--phase7-csv", type=Path, default=None, help="Path to Phase 7 human labels CSV.")
+    parser.add_argument("--phase7-csv", type=Path, help="Optional Phase 7 CSV using label_primary.")
+    parser.add_argument("--output-dir", type=Path, help="Output directory for a separate comparison run.")
     args = parser.parse_args()
+    if args.phase7_csv is not None and not args.phase7_csv.is_file():
+        parser.error(f"Phase 7 CSV not found: {args.phase7_csv}")
 
     t0 = time.time()
     paths = resolve_data_paths(args.data_dir)
@@ -181,7 +184,7 @@ def main() -> None:
     canon_cat = pd.read_parquet(paths["trend_catalog"])
     tm_eps = canon_cat[canon_cat["branch"] == "term"].to_dict(orient="records")
 
-    p7 = pd.read_csv(args.phase7_csv) if args.phase7_csv and args.phase7_csv.exists() else None
+    p7 = pd.read_csv(args.phase7_csv) if args.phase7_csv is not None else None
 
     # 1. Estimate empirical NB2 overdispersion on active event lifespan
     last_seen_map = dict(zip(df_events_meta["event_id"], df_events_meta["last_seen"].astype(str).str[:10]))
@@ -265,7 +268,7 @@ def main() -> None:
                     how="left",
                 )
 
-    out_dir = paths["phase_summaries_dir"]
+    out_dir = args.output_dir or paths["phase_summaries_dir"]
     out_dir.mkdir(parents=True, exist_ok=True)
     summary_df = pd.DataFrame(rows)
     summary_df.to_csv(out_dir / "phase5_negbin_comparison.csv", index=False)

@@ -13,7 +13,6 @@ import subprocess
 import sys
 import time
 import traceback
-from dataclasses import asdict
 from unittest.mock import patch
 
 import numpy as np
@@ -24,7 +23,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from vn_news_trends.config import get_paths, load_yaml_config
 from vn_news_trends.trends import catalog_builder as cb
 from vn_news_trends.trends.definition import TrendDefinitionParams
-from ablation_config import resolve
+from ablation_config import poisson_settings, resolve
 from ablation_paths import MIB, output_log, output_path, require_space
 
 INPUTS = ("corpus_daily_ts", "event_daily_ts", "term_entity_daily_ts", "events",
@@ -65,8 +64,7 @@ def csv(path, **kwargs):
 def paths_for(root):
     paths = get_paths()
     if root is None:
-        roots = [ROOT / "data", ROOT / "Data" / "data"]
-        root = next((p for p in roots if (p / "processed/timeseries/event_daily_ts.parquet").is_file()), roots[0])
+        return paths
     for k, p in paths.items():
         rel = p.relative_to(ROOT)
         if rel.parts[0] == "data":
@@ -148,7 +146,7 @@ def require_same(saved, actual):
 
 def variant_config(name, cfg, params, tol):
     gate = cfg["variants"][name]
-    return {"variant": name, "omitted_condition": gate, "params": asdict(params),
+    return {"variant": name, "omitted_condition": gate, "params": poisson_settings(params),
             "branch_a_changed": False, "time_tolerance_days": tol, "bridge_gaps": gate != "gap_bridge",
             "omit_gate": gate if gate != "gap_bridge" else None}
 
@@ -264,7 +262,7 @@ def detect(out, paths, cfg, params, resolved, args):
         if any(out.iterdir()):
             raise ValueError("Nonempty run directory without provenance; use a new --run-id.")
         save(out / "resolved_config.json", resolved)
-        rows = {**{"trend_definition."+k: (reference["trend_definition"][k], v) for k, v in asdict(params).items()},
+        rows = {**{"trend_definition."+k: (reference["trend_definition"][k], v) for k, v in poisson_settings(params).items()},
                 **{"timeseries."+k: (reference["timeseries"][k], v) for k, v in resolved["timeseries"].items()},
                 "time_tolerance_days": (reference["time_tolerance_days"], tol),
                 "surprise_threshold": (TrendDefinitionParams(**reference["trend_definition"]).surprise_threshold, params.surprise_threshold)}

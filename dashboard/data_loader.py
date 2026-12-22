@@ -151,12 +151,7 @@ def get_daily_online_replay_alerts(
     catalog: pd.DataFrame,
     as_of_date: str,
 ) -> pd.DataFrame:
-    """Simulate strictly causal daily inference at calendar date `as_of_date`.
-
-    Returns events whose strictly causal online Kleinberg filter is active
-    (`kleinberg_state_online == 1`) AND satisfy burst criteria on `as_of_date`,
-    using ZERO information after `as_of_date`.
-    """
+    """Replay events with both the forward Kleinberg state and the retrospective burst flag."""
     day_slice = bursts_event[
         (bursts_event["date"] == str(as_of_date))
         & (bursts_event["is_valid_corpus_day"] == True)  # noqa: E712
