@@ -16,7 +16,7 @@
 \graphicspath{{figures/}}
 
 \hypersetup{
-    pdftitle={Vietnamese News Trend Analysis and Prediction - Project Report},
+    pdftitle={Vietnamese News Burst Detection - Project Report},
     pdfauthor={Group 2 - Data Science (176080)},
     pdfsubject={Data Science Project Report: Event Tracking and Trend Detection}
 }
@@ -47,13 +47,13 @@
 
 {\Large\bfseries DATA SCIENCE PROJECT REPORT\par}
 \vspace{0.6cm}
-{\color{hustred}\huge\bfseries Vietnamese News Trend\\[0.2cm] Analysis and Prediction\par}
+{\color{hustred}\huge\bfseries Vietnamese News Burst Detection\par}
 \vspace{1.5cm}
 
 \begin{tabular}{rl}
-\textbf{Course:} & Introduction to Data Science (IT4142E - 176080) \\
-\textbf{Instructor:} & Professor Nguyen Duc Anh \\
-\textbf{Group:} & 02 \\
+Course: & Introduction to Data Science (IT4142E - 176080) \\
+Instructor: & Professor Nguyen Duc Anh \\
+Group: & 02 \\
 \end{tabular}
 \vspace{0.8cm}
 
@@ -61,7 +61,7 @@
 \vspace{0.2cm}
 \begin{tabular}{clc}
 \toprule
-\textbf{No.} & \textbf{Full name} & \textbf{Student ID} \\
+No. & \textbf{Full name} & \textbf{Student ID} \\
 \midrule
 1 & Nguyen Hoang Nam & 202416727 \\
 2 & Le Hai Dang & 202416670 \\
@@ -86,39 +86,94 @@
 \makeatother
 
 \begin{abstract}
-We study which events receive an unusually large increase in coverage across three Vietnamese online newspapers from January 2023 to November 2026. From 463{,}995 clean articles, we separate reporting gaps from quiet days, normalize event counts by daily news volume, and detect bursts with a Poisson baseline and a two-state Kleinberg model. The pipeline identifies 1{,}079 event trend episodes and 1{,}930 bursts of entities or phrases. Four groups describe the shapes of the event trajectories. The two branches agree on 96 of the top 100 event trends. A separate 160-episode human audit is prepared to measure precision.
+Daily article counts can rise because an incident receives more coverage, because an outlet publishes more news, or because collection resumes after a gap. We study these distinctions in 463,995 cleaned articles from Thanh Nien, Tuoi Tre, and VietnamNet, dated January 2023 to November 2026. We examine two views of the same corpus: articles grouped by incident and articles linked through named entities or keyphrases. The detector compares daily counts with a volume-adjusted baseline, combines a Poisson surprise score with a two-state Kleinberg model, and segments qualifying days into episodes. The resulting catalog contains 1,079 event episodes and 1,930 entity or phrase episodes. The lexical branch corroborates 96 of the top 100 event episodes, and peak-aligned trajectories form four descriptive lifecycle groups. In a separate audit, human reviewers confirmed 23 of the top 25, 47 of the top 50, and 92 of the top 100 event episodes. Sensitivity and ablation analyses show that the Poisson criterion substantially affects the catalog size, while removing the Kleinberg state criterion changes few episodes at the reference settings. A dashboard links ranked episodes to their daily counts and supporting articles.
 \end{abstract}
 
-\tableofcontents
-\newpage
+{\small\tableofcontents}
+\clearpage
 
 \section{Introduction}
-\textbf{A rise in article counts is meaningful only in the context of the event's usual coverage and the amount of news collected that day.}
-Vietnamese online newspapers cover the same incident at different speeds and with different intensity. A national exam or a change in the path of a typhoon may generate a concentrated wave of articles, while a daily price bulletin repeats without representing an emerging incident. The size of our collected news stream also changes markedly over the study period, making a fixed article-count threshold difficult to interpret across years.
 
-We ask which concrete events showed unusual increases in coverage, when those increases occurred, and what shapes their coverage took. An \emph{event} is a group of articles about a specific incident. A \emph{trend episode} is a period of unusual reporting within an event's lifetime. A \emph{lifecycle group} describes how the reporting volume rises and falls around an episode's peak. The study measures editorial coverage in the three monitored outlets. Although the project title retains the term \emph{prediction}, the evaluated system detects current alerts and catalogs historical episodes. It does not forecast future article counts.
+From 31 May to 2 June 2026, the event group associated with a Ho Chi Minh City entrance examination contains 87 articles across the three newspapers, with the highest share of coverage on 1 June. Interpreting that peak requires checking both the articles and the surrounding news stream. Articles about an examination, a change in admissions rules, and an announcement of results may share vocabulary. The count is meaningful only after the grouping procedure has established which articles belong to the same incident.
 
+The size of the news stream changes over time. The median number of collected articles per day rises from 208 in 2023 to 669 in 2026. Ten articles would represent about \(4.8\%\) and \(1.5\%\) of those respective daily volumes. The same absolute count therefore carries different weight at different points in the corpus. A collection gap introduces another source of variation. A day with no matching article provides a usable zero only when coverage is adequate. The detector uses both the daily volume and information about whether each day was observed reliably.
+
+The corpus spans 1 January 2023 to 7 November 2026. It combines the historical VietOnlineNews collection with a 2026 crawl of the same three outlets~\cite{vietonlinenews}. We use \emph{event} to mean an incident represented by a group of articles. An \emph{episode} is an interval of unusually high coverage for an event, entity, or phrase. An incident can produce several episodes as reporting develops. The study measures editorial attention through article counts and shares within the monitored outlets.
+
+We ask three research questions.
+
+\begin{enumerate}
+\item Event identity. How accurately do the recorded article assignments group reports about the same incident across outlets?
+\item Burst detection. Which groups exhibit unusually high coverage relative to their recent history, and how sensitive is the resulting catalog to the detector's thresholds and rules?
+\item Interpretation and validation. What shapes recur around episode peaks, and how often does human review confirm the highest-ranked event episodes?
+\end{enumerate}
+
+We address the first question with an article-level audit of the recorded assignments. We address the second with a daily detector and controlled comparisons of its settings on the same inputs, including a check for related bursts in the lexical branch. We address the third by grouping the aligned trajectories and reviewing the underlying articles. The resulting catalog and dashboard preserve the link from a ranked interval back to its evidence. The following section relates these choices to previous work before the report presents the data, methods, and experimental results.
+
+\clearpage
 \section{Literature Research}
 
-\subsection{Data and prior evaluation}
-\textbf{Chronological news streams support incident tracking, whereas topic-labeled corpora provide material for building and auditing the article collection.}
-Miranda et al.~\cite{miranda2018multilingual} study event clustering on multilingual news streams. The VietOnlineNews collection~\cite{vietonlinenews} provides historical Vietnamese news text and metadata. Its editorial categories are broader than individual incidents. We use the article text and dates, extend the collection with a 2026 crawl from the same three outlets, and use separately annotated article groups to audit clustering. The upstream topic-classification splits are reunited for chronological analysis.
+\subsection{From event mentions to cross-outlet incidents}
 
-\subsection{Methods used in prior work}
-\textbf{Document clustering tells us which articles concern the same incident, while burst detection tells us when coverage changes.}
-Saravanakumar et al.~\cite{saravanakumar2021event} use entity-aware document representations for event-driven clustering. Fung et al.~\cite{fung2005parameter} instead seek bursts in features shared by documents, and Kleinberg~\cite{kleinberg2003bursty} models a burst as a change in the state of a stream. These approaches motivate our parallel article-cluster and lexical streams. We adapt Kleinberg's model to daily counts with a background rate that varies by date.
+News analysis begins with a choice of unit. A broad category describes the subject of an article, a trigger identifies an event mention within a document, and an incident groups articles about the same occurrence. VietOnlineNews provides historical Vietnamese news and category information for this project~\cite{vietonlinenews}. BKEE addresses a complementary task. Nguyen et al.~\cite{nguyen2024bkee} annotated 1,066 articles from Bao Moi and evaluated extraction of Vietnamese event triggers and arguments. Those annotations support finding the action and its participants in a text. Cross-document grouping requires evidence that the action, participants, and circumstances refer to the same occurrence across articles.
 
-\textbf{Shape-based clustering groups trajectories by their timing and profile even when raw amplitudes differ.}
-Yang and Leskovec~\cite{yang2011patterns} use time-series shapes to study how online attention changes. Paparrizos and Gravano~\cite{paparrizos2015kshape} use cross-correlation to compare shapes after shifts in time. Our implementation uses peak-centered, normalized article shares, allows a one-day shift, and estimates spectral group centroids.
+Miranda et al.~\cite{miranda2018multilingual} represent incoming reports using words, entities, and timestamps and compare them with candidate clusters. The temporal signal helps separate incidents described with similar terms on different dates. It can also make a long-running incident harder to recover if related updates arrive far apart. Saravanakumar et al.~\cite{saravanakumar2021event} combine temporal features and term weights with contextual embeddings designed for event similarity. On their English benchmark, the combination yields \(B^3\) F1 of 94.76\%, compared with 92.36\% for the Miranda system evaluated in the same study. The comparison illustrates the value of entity-aware representations under a shared evaluation. Its numerical scores apply to the English benchmark.
+
+The Vietnamese assignment stage draws on the same types of evidence. The recorded clusters use a Vietnamese bi-encoder, entity overlap, and a limited publication window~\cite{bkai2024}. The time rule helps separate recurrent stories with similar wording, such as announcements about different examinations. It can fragment an incident when coverage resumes after a long gap. Fragmentation then affects the detector because each fragment receives only part of the article count. This is one reason to audit event identity before interpreting burst volume.
+
+Yoon et al.~\cite{yoon2023ustory} show how thematic weighting and recency can support unsupervised discovery in a moving news stream. Their WCEP benchmark emphasizes stories with at least 50 articles. In the prepared Vietnamese corpus, 272,131 of 320,056 event groups contain a single non-routine article. This difference in the distribution of group sizes motivates reporting article-level and pairwise metrics together, and distinguishing all event groups from the multi-article groups eligible for the time-series panel.
+
+\subsection{Detecting bursts against a changing baseline}
+
+An incident assignment determines what to count. Burst detection then asks whether the observed count is unusual relative to an expected level. Fung et al.~\cite{fung2005parameter} use a binomial background model to identify bursty features in a newspaper stream and group them through shared documents. Their examples illustrate why two terms that peak at similar times may have weak evidence of belonging to the same story. In our application, the lexical branch tracks named entities and headline keyphrases and retains a link to their articles. An event episode receives lexical corroboration if an associated term also bursts within or near its interval. This design uses the feature-level signal while maintaining a separate event-level catalog.
+
+Kleinberg~\cite{kleinberg2003bursty} represents changing activity as transitions between states with different rates. A cost for entering a higher state discourages frequent switches after small fluctuations. The project uses a background state and a burst state. It combines the two-state model with a Poisson surprise score and separate rules for valid coverage, relative lift, daily support, and outlet diversity. The source paper motivates a persistent state, while the conditions and numerical settings reflect this project's count series. The sensitivity experiment varies individual settings, and the ablation isolates the state condition while retaining the score used to rank episodes.
+
+The background rate must also reflect the number of articles that could have carried a story on a given day. We estimate expected coverage from an incident's recent share of the news stream and scale it by the current day's volume. We use valid days in the preceding 14-day window and add a small reference share for objects with little history. This construction makes the same count interpretable on both low-volume and high-volume days. The coverage mask keeps incomplete days out of that history, and the periodic filter removes recurring bulletins before daily totals are constructed.
+
+The Poisson score provides an interpretable reference for counts. In a stream with more variable counts around the same expected value, a model with additional dispersion allows more probability in the upper tail. The supplementary NB2 comparison illustrates how this can reduce the number of alerts and change the mix of reviewed episodes that remain. Its design motivates examining confirmed-episode retention alongside the reduction of rejected detections. Figure~\ref{fig:nb2-handoff} illustrates that trade-off on the historical comparison sample~\cite{statsmodelsnb2}.
+
+\subsection{Comparing event lifecycles}
+
+Episodes with similar peak counts can have different shapes. A one-day announcement may attract immediate coverage that vanishes the next day, whereas advance reports can build toward an examination and continue after the result. Yang and Leskovec~\cite{yang2011patterns} group online attention trajectories using K-Spectral Centroid clustering, allowing differences in amplitude and timing. Paparrizos and Gravano~\cite{paparrizos2015kshape} use normalized cross-correlation to compare individual series in k-Shape. Both motivate measuring the pattern of rise and decline after aligning the trajectories.
+
+Our implementation represents each event episode with a window of 15 daily shares around its observed peak. It normalizes the window and allows a shift of one day in either direction when computing shape distances. The short shift accommodates modest differences in reporting timing and retains a common interpretation of the days around the peak. The selected groups summarize patterns among episodes already detected. The clustering evaluation in Section~\ref{sec:eval-lifecycle} compares candidate values of \(K\) using the same set of windows.
+
+\subsection{Validating assignments and ranked detections}
+
+The desirable behavior of a grouping measure depends on what errors should matter. Amig{\'o} et al.~\cite{amigo2009comparison} compare external clustering metrics using formal criteria that include avoiding mixed clusters and keeping members of the same reference group together. We use \(B^3\) because it evaluates membership from each article's perspective. Pairwise scoring complements it by giving each predicted or reference co-assignment weight. A reference incident with ten articles supplies 45 within-incident pairs in that second view, so errors in a large cluster can matter even when most individual articles have high agreement.
+
+Validation of a ranked episode involves evidence about both the reporting interval and the identity of the incident. Feys et al.~\cite{feys2014robustness} show that assessor agreement changes with the rule for including weakly related articles. Guille and Favre~\cite{guille2015mabed} evaluate top detections using two judges, and HERMEVENT uses judgments from multiple assessors to check candidate emerging events~\cite{dicrescenzo2017hermevent}. These studies motivate explicit review criteria, preserving independent ratings, and stating which candidates receive judgments. In our project, a reviewer receives the daily activity chart and representative articles, then checks whether the interval shows concentrated reporting about one incident. The resulting judgments apply to the reviewed episode sample.
+
+Both branches in our pipeline use the same source articles. Their agreement is useful for finding lexical evidence behind an episode. Human review answers a separate question about the coherence of that episode and the unusual level of attention. We report these measurements separately and record agreement between paired reviewers~\cite{cohen1960agreement}.
+
+\subsection{Summary of design choices}
+
+Table~\ref{tab:literature-design} connects each research area to a concrete decision in the application. The pipeline keeps article assignment, day-level activity, episode boundaries, and reviewer judgments available as separate records. This allows the analysis to show how changes in grouping, counting, or threshold choice affect the results at the corresponding stage.
+
+\begin{table}[htbp]
+\centering
+\caption{Prior work and its application to Vietnamese news burst detection}
+\label{tab:literature-design}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Research area & Evidence from prior work & Role in this study \\
+\midrule
+Event identity & Contextual, entity, and time signals for streaming news~\cite{miranda2018multilingual,saravanakumar2021event} & Inspect the recorded cross-outlet incident assignments with an article-level audit. \\
+Lexical bursts & Unusual term activity and shared-document evidence~\cite{fung2005parameter} & Link event bursts to the entities and phrases found in their articles. \\
+Activity states & Rate changes and a cost for entering a higher state~\cite{kleinberg2003bursty} & Use a two-state model with a volume-adjusted daily expectation and measure the contribution of the state condition. \\
+Lifecycle shapes & Shape comparison under temporal alignment~\cite{yang2011patterns,paparrizos2015kshape} & Group normalized episode trajectories and compare candidate cluster counts. \\
+Validation & Article clustering criteria and candidate-level human judgments~\cite{amigo2009comparison,guille2015mabed,dicrescenzo2017hermevent} & Audit article assignments and apply a separate ranked review to event episodes. \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \section{Data Collection and Preparation}
 
 \subsection{Source selection and acquisition}
-\textbf{We kept the same three newspapers across all years to reduce changes caused by switching sources.}
-We selected \emph{Thanh Nien}, \emph{Tuoi Tre}, and \emph{VietnamNet} because they occur in the historical archive and report across multiple news categories. The historical portion contains 265{,}729 records from the processed VietOnlineNews text and metadata for 2023--2025. We joined the text and metadata by article identifier to recover source, URL, and publication date. The group's 2026 crawl added 207{,}544 records from the same outlets. The combined observation window is 1 January 2023 through 7 November 2026, a span of 1{,}407 calendar days. The last day is partial.
+We selected \emph{Thanh Nien}, \emph{Tuoi Tre}, and \emph{VietnamNet} because they occur in the historical archive and report across multiple news categories. The historical portion contains 265{,}729 records from the processed VietOnlineNews text and metadata for 2023--2025~\cite{vietonlinenews}. We joined the text and metadata by article identifier to recover source, URL, and publication date. The group's 2026 crawl added 207{,}544 records from the same outlets. The combined observation window is 1 January 2023 through 7 November 2026, a span of 1{,}407 calendar days. The last day is partial.
 
 \subsection{What counts as a clean article}
-\textbf{A clean article has usable text, an identifiable source and URL, and a publication time that can be assigned to a local calendar day.}
 We standardized URLs and article identifiers, normalized Unicode text, and converted publication times to Vietnam time (UTC+07). We removed records with missing headline, summary, or body, non-article pages such as video and photo collections, and articles shorter than 78 words. After these filters, 464{,}543 records remained from 473{,}273 input records. Removing 548 duplicate-content records left 463{,}995 clean articles with 18 fields. Editorial categories were harmonized where possible. The 2026 \emph{Thanh Nien} category values remain unknown, so category is not required for trend detection.
 
 \begin{table}[htbp]
@@ -137,11 +192,17 @@ Total & 473{,}273 & 463{,}995 \\
 \end{tabular}
 \end{table}
 
-\subsection{Coverage checks and final data}
-\textbf{We excluded recurring bulletins and marked unreliable collection days before fitting daily event baselines.}
-The median daily total grew from 208 articles in 2023 to 669 in 2026, a factor of 3.22. The final periodic filter excluded 16{,}768 articles, including daily prices, weather forecasts, and broadcast schedules, leaving 447{,}227 non-routine articles. The coverage audit used per-outlet volume checks, known collection failures, and the partial cutoff date. It marked five unreliable days, including the \emph{Tuoi Tre} outage on 13--15 May 2026, leaving 1{,}402 valid days. A day with no relevant articles is encoded as zero only when collection was valid.
+\subsection{Routine news and coverage checks}
+Regular bulletins can produce spikes because outlets publish them on a schedule. We combined the existing routine-news flag with case-insensitive patterns on article titles. The added patterns flagged 4{,}109 articles that the original flag did not catch. The union covers 16{,}768 of 463{,}995 cleaned articles (3.61\%), leaving 447{,}227 for analysis. Typical matches include gold prices, weather forecasts, lottery results and broadcast schedules. The flags are joined by \texttt{article\_id} before constructing either branch, so both branches use the same non-routine denominator.
 
-The event output contains 320{,}056 clusters with at least one non-routine article after filtering. Of these, 272{,}131 contain one article and 47{,}925 enter the multi-article time-series panel. Figure~\ref{fig:data} shows why the daily volume and cluster-size context matter. Table~\ref{tab:shapes} gives the shapes of the main analysis tables.
+The median daily total of cleaned articles grew from 208 in 2023 to 669 in 2026, a factor of 3.22. We audited collection on a continuous calendar before computing non-routine counts. For each outlet, we flagged days with fewer than five collected articles or fewer than 25\% of its local 31-day median computed from nonzero volumes. We also applied known collection interruptions and the partial cutoff date. A day is valid when all three outlets pass and the day is complete. The audit excluded 25 January 2023, 13--15 May 2026 during the \emph{Tuoi Tre} outage, and the partial day of 7 November 2026. This leaves 1{,}402 valid days out of 1{,}407.
+
+A valid day with no articles for a specific event or term has a count of zero. On an invalid day, the object count, share and expected baseline are masked. For example, the combined collection still had 529 articles on 13 May 2026, but the missing outlet makes that day's coverage incomplete. The mask prevents this interruption from being treated as a decrease in coverage of any particular event.
+
+\subsection{Analysis tables and join keys}
+Each clean article has a stable identifier, headline, outlet, publication time and URL. The frozen article-to-event table links an article identifier to its event identifier. The article-to-term table instead allows several rows for the same article, keyed by the article identifier, term and term type. Joining both tables on the article identifier allows the event branch to trace lexical evidence back to the same documents.
+
+Of the 320{,}056 clusters that contain non-routine articles, 272{,}131 contain one article. The remaining 47{,}925 enter the event-day panel, which is keyed by event identifier and date. The lexical panel is keyed by term, type and date. Its 8{,}452 objects consist of 3{,}740 entities and 4{,}712 headline phrases. Both panels join to the daily corpus calendar by date. After detection, the episode identifier links the event catalog to the lifecycle and human-review tables. Table~\ref{tab:shapes} reports the scale of these tables, and Figure~\ref{fig:data} shows the distribution behind the two-article event cutoff.
 
 \begin{table}[htbp]
 \centering
@@ -171,41 +232,87 @@ Trend catalog & One detected episode & 3{,}009 & 23 \\
 \section{Problem Formulation}
 
 \subsection{Input and output}
-\textbf{The input is an ordered set of articles and a coverage indicator. The output is a ranked list of episodes with dates, scores, and interpretable lifecycle groups.}
-Let \(\mathcal{A}=\{(a_i,x_i,s_i,t_i)\}_{i=1}^{n}\), where \(a_i\) is the article identifier, \(x_i\) the article text, \(s_i\) the outlet, and \(t_i\) the publication day. Let \(M(t)\in\{0,1\}\) indicate whether the day's collection is valid. We map articles either to a concrete event or to terms extracted from their text. For an object \(o\) on a valid day, \(y_o(t)\) is its article count and \(N(t)\) is corpus-wide non-routine volume. Its volume share is \(p_o(t)=y_o(t)/N(t)\).
+Let \(\mathcal{A}=\{(a_i,x_i,s_i,t_i)\}_{i=1}^{n}\), where \(a_i\) is a non-routine article identifier, \(x_i\) its text, \(s_i\) its outlet, and \(t_i\) its local publication day. The same article may belong to one event cluster and carry several lexical terms. An object \(o\) is either an event identifier or a term paired with its type. We count distinct articles per object per day. Let \(M(t)\in\{0,1\}\) indicate valid collection. On a valid day, \(y_o(t)\) is the number of articles attached to \(o\), \(N(t)\) is the number of non-routine articles across the three outlets, and \(p_o(t)=y_o(t)/N(t)\) is the fraction of that day's coverage devoted to \(o\).
+
+An event is a group of articles about the same incident. A burst day records one day of unusually concentrated coverage of an object, while an episode gives the interval formed by grouping qualifying days. An event can produce several episodes. The project detects these observed episodes within the study period.
 
 The central transformation is
 \[
  (\mathcal{A},M) \longmapsto
  \big\{(o,t_{\mathrm{start}},t_{\mathrm{peak}},t_{\mathrm{end}},
-             w,\ell)\big\},
+             w,m,c,\ell)\big\},
 \]
-where \(w\) ranks episodes by burst strength. For event episodes, \(\ell\) denotes a lifecycle group. A term episode has no event lifecycle group. A single event may have more than one episode.
+where \(w\) is the ranking weight, \(m\) is the episode's maximum outlet support, and \(c\) records cross-branch corroboration. The catalog also saves the matching object identifiers and daily statistics used to inspect the episode. The lifecycle label \(\ell\) applies to event episodes.
 
 \subsection{Operational definition of a burst}
-\textbf{A burst must exceed the object's recent baseline and have enough editorial support to be meaningful.}
+A burst must exceed the object's recent baseline and have enough editorial support to be meaningful.
 For each object and valid day, estimate the expected background count \(\widehat\lambda_o(t)\) from the preceding 14 calendar days. With \(\lambda_o(t)=\max(0.05,\widehat\lambda_o(t))\), we measure surprise by
 \[
  S_o(t)=-\log_{10}\Pr\{Y\geq y_o(t)\},
  \qquad Y\sim\operatorname{Poisson}(\lambda_o(t)).
 \]
-An episode starts and ends on qualifying burst days. The decision rule requires a valid day, \(S_o(t)\geq3\), Kleinberg state 1, lift \(y_o(t)/\lambda_o(t)\geq2.5\), at least 3 articles, a corpus share of at least \(0.75\%\), and support from at least two outlets. For events, outlet support counts distinct outlets reached up to day \(t\). For terms, it counts distinct outlets on day \(t\). Consecutive qualifying days can be joined across at most one valid quiet day. A masked gap is not counted as quiet. The peak is the valid day of greatest volume share within the episode.
+Table~\ref{tab:burst-criteria} lists the conditions that must hold together. Surprise measures how unusual the count is under the background distribution. Lift measures its size relative to the expected count. The count, share and outlet floors require sufficient coverage to keep the candidate.
+
+\begin{table}[htbp]
+\centering
+\caption{Conditions for a qualifying object-day in the reference detector}
+\label{tab:burst-criteria}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Condition & Definition and threshold \\
+\midrule
+Collection & \(M(t)=1\) \\
+Right-tail surprise & \(S_o(t)\geq 3\), equivalent to tail probability at most \(0.001\) \\
+Burst state & Retrospective Kleinberg state \(q_t=1\) \\
+Lift & \(y_o(t)/\lambda_o(t)\geq 2.5\) \\
+Article count and share & \(y_o(t)\geq 3\) and \(p_o(t)\geq 0.0075\) (0.75\%) \\
+Outlet support & At least two distinct outlets. Count outlets cumulatively through \(t\) for events and on \(t\) alone for terms. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The episode starts and ends on qualifying burst days. We join successive qualifying days if there is at most one valid quiet day between them. Invalid days can fall within the interval and are excluded from the quiet-day count. The peak is the earliest valid date attaining the highest share within the interval. Episode duration counts calendar days from onset to end, whereas the burst-day count includes only days passing all conditions. This distinction preserves the extent of the episode while recording how many days directly triggered it.
+
+\subsection{Ground truth}
+Phase 3B labels assign articles to reference incidents. Articles about the same incident share a reference cluster. The audit evaluates the frozen assignment table on a consolidated sample of 1,356 articles from two publication dates.
+
+Phase 7 labels apply to detected event intervals. Reviewers use the daily counts, expected baseline and linked articles to check whether the articles describe the same incident and whether the interval shows an unusual increase in reporting. The 160-episode sample consists of the top 100 by burst weight and 15 additional randomly selected episodes from each of the four years. The additional episodes broaden the review beyond the highest ranks. Paired judgments are preserved alongside the adjudicated label. Section~\ref{sec:eval-protocol} defines the samples and metrics used for these two levels of evaluation.
 
 \section{Methods}
 
 \subsection{Two views of the news stream}
-\textbf{The document branch follows incidents, while the lexical branch follows entities and phrases across articles.}
-For the document branch, the available event assignments were produced from chronologically processed articles with BKAI Vietnamese Bi-Encoder vectors~\cite{bkai2024} and named entities. Active candidates are limited to events with recent activity within three days and an age of at most 14 days. The recorded configuration combines cosine similarity to the event centroid, best cosine similarity to its five most recent articles, and a named-entity bonus:
+Figure~\ref{fig:method-flow} summarizes how the two representations feed a shared daily detector. The event branch groups articles into incidents. The lexical branch tracks phrases and entities that may recur across incidents.
+
+\begin{figure}[htbp]
+\centering
+\begin{tabular}{c}
+Clean non-routine articles and daily coverage mask \\
+\(\downarrow\) \\
+Event assignments \quad and \quad entity or headline-phrase links \\
+\(\downarrow\) \\
+Daily object counts, volume shares and expected counts \\
+\(\downarrow\) \\
+Burst-day detection, episode grouping and cross-branch links \\
+\(\downarrow\) \\
+Ranked catalog, event lifecycles, human review and dashboard
+\end{tabular}
+\caption{Data flow from the common article collection to the two representations and their shared detection stages.}
+\label{fig:method-flow}
+\end{figure}
+
+The event branch uses the recorded chronological assignments. BKAI Vietnamese Bi-Encoder vectors capture related wording, and Underthesea named entities provide evidence of shared participants or locations~\cite{bkai2024,undertheseanlp}. Chronological matching limits the candidate pool to incidents that are already active~\cite{miranda2018multilingual,saravanakumar2021event}. Active candidates are limited to events with recent activity within three days and an age of at most 14 days. The recorded configuration combines cosine similarity to the event centroid, best cosine similarity to its five most recent articles, and a named-entity bonus:
 \[
  s(a,e)=0.5\cos(a,c_e)+0.5\max_{r\in R_e}\cos(a,r)
                +0.15\,\mathrm{overlap}(a,e).
 \]
 Assignments to a previous event use the match threshold 0.72. The recorded assignments show that the 0.65--0.72 uncertain cases opened new clusters and retained the best candidate for review. The display name uses the headline of a representative article near the cluster centroid. The audit reuses these assignments.
 
-The lexical branch keeps normalized named entities and up to two salient TF--IDF headline phrases of two or three words per article. It screens out stop terms and filters document frequency to at least 10 articles and at most 1\% of the eligible corpus. This branch yields 13{,}781 entities and 7{,}715 keyphrases covering 98.91\% of non-routine articles. The branches provide complementary signals. They share underlying articles, so corroboration is a diagnostic rather than an independent ground-truth label.
+The lexical branch keeps normalized named entities and up to two TF--IDF headline phrases of two or three words per article. TF--IDF favors phrases that are informative for one headline and relatively uncommon across headlines~\cite{salton1988term}. The short phrases retain local context around an entity or incident. Candidate phrases must pass a TF--IDF score of 0.28. The pipeline removes generic and boilerplate terms and retains terms with document frequency from 10 articles up to 1\% of the eligible corpus. The resulting vocabulary contains 13{,}781 entities and 7{,}715 keyphrases. At least one retained term appears in 98.91\% of non-routine articles. The time-series entry rules below further narrow this vocabulary to objects with enough daily activity.
 
-\subsection{Daily baselines and state changes}
-\textbf{Scaling the expected count by the size of each day's corpus makes a burst interpretable on both low-volume and high-volume dates.}
+The event branch can split an incident when follow-up reports use different wording or appear after the matching window. Conversely, a recurring name or phrase can attach to several incidents. To corroborate an event episode, we join article--event and article--term links by article identifier. We then look for an episode of a linked term whose interval overlaps the event interval expanded by one day at each end. The reciprocal lookup also attaches event evidence to term episodes. Shared-article evidence takes inspiration from linking bursts of related vocabulary in text streams~\cite{fung2005parameter}. Both branches share source articles, so the corroboration flag measures agreement between representations of the same corpus.
+
+\subsection{Volume-adjusted daily baseline}
+Expectation-based monitoring compares each count with a background expectation estimated from past data~\cite{neill2009expectation}. Our detector applies this idea to individual news objects and scales the expected count by the size of each day's corpus.
 We build a continuous corpus calendar and expand each multi-article event from its first observed day through 14 days after its last article, within the study window. A term enters the panel if it appears in at least 15 articles and reaches at least three articles on a day. The 8{,}452 eligible terms use the full calendar. Let \(\mathcal{W}_o(t)\) be the valid, available days for object \(o\) in \([t-14,t-1]\), and let \(\overline{N}(t)\) denote the preceding valid-day mean corpus volume, with a startup fallback. With \(\kappa=3\) and prior share \(p_0=0.002\), the expected count is
 \[
  \widehat{\lambda}_o(t)
@@ -213,36 +320,119 @@ We build a continuous corpus calendar and expand each multi-article event from i
     \frac{\sum_{u\in\mathcal{W}_o(t)}y_o(u)+\kappa\,\overline{N}(t)p_0}
          {\sum_{u\in\mathcal{W}_o(t)}N(u)+\kappa\,\overline{N}(t)}.
 \]
-The shrinkage term gives new events a usable background when their recent history is short.
+The numerator counts earlier object articles and adds pseudo-counts from the prior. The denominator counts historical corpus exposure and adds the corresponding prior exposure. If an object has no preceding observations, its expected share starts at \(p_0=0.002\). On a day with 500 non-routine articles this gives an expectation of one article. The historical window excludes day \(t\), so today's spike first enters the estimate on the next day. Figure~\ref{fig:baseline-method} shows this lag and the decline as earlier activity leaves the window.
 
-\textbf{The Poisson score flags unusual counts, and the state model distinguishes bursts from background reporting.}
-For the two-state model, the burst rate is \(2.5\lambda_o(t)\). Viterbi decoding finds retrospective states. The forward filter uses observed state costs and an entry penalty proportional to \(\log(\max(2,n_t))\), where \(n_t\) is the number of valid days seen so far. We rank episodes by the sum of positive log-likelihood advantages over valid days:
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig04_canonical_timeseries_baseline.png}
+\caption{Observed article counts and estimated daily baselines for two example events. The horizontal axis measures calendar days from each event's first appearance, including the follow-up window after its last article.}
+\label{fig:baseline-method}
+\end{figure}
+
+\subsection{Surprise, state changes and ranking}
+The reference detector applies the Poisson tail in Section~IV and uses a two-state model adapted from Kleinberg~\cite{kleinberg2003bursty}. State 0 uses rate \(\lambda_o(t)\), while state 1 uses \(2.5\lambda_o(t)\). Starting a burst incurs a penalty of \(\gamma\log(\max(2,L))\) with \(\gamma=1\) and \(L\) the number of valid days in the series. Returning to the background state is free. Viterbi decoding minimizes the accumulated state and transition costs for the retrospective catalog. The forward version uses \(n_t\), the valid days available through \(t\), in the same entry penalty. Invalid days contribute no observation cost. We rank episodes by the sum of positive log-likelihood advantages over their valid days:
 \[
  w=\sum_{t\in[t_{\mathrm{start}},t_{\mathrm{end}}],\,M(t)=1}
        \max\bigl(0, y_o(t)\log(2.5)-1.5\lambda_o(t)\bigr).
 \]
-A robust median absolute deviation score provides a supplementary diagnostic. An event episode is corroborated when a term associated through shared articles also bursts within one day of the episode's interval.
+The summand is the advantage of the burst rate over the background rate for a day's observed count. The weight rewards sustained evidence over the episode, and the catalog breaks weight ties using maximum surprise. A score based on median absolute deviation is also stored for inspection, since the median and its absolute deviations are less sensitive to extreme past counts~\cite{leys2013detecting}.
+
+The supplementary Negative Binomial experiment keeps the same expected count \(\mu=\lambda_o(t)\), but uses NB2 variance \(\mu+\alpha_{\mathrm{disp}}\mu^2\) in place of Poisson variance \(\mu\)~\cite{statsmodelsnb2}. It calculates the same right-tail surprise using the NB2 distribution. The dispersion coefficient \(\alpha_{\mathrm{disp}}\) controls the additional variance, and the tail-probability cutoff remains \(0.001\). At zero dispersion the implementation uses the Poisson score. The comparison varies the surprise model in the event branch while holding the other detector settings and the term episode catalog fixed~\cite{projectnb2}. Figure~\ref{fig:nb2-handoff} reports the resulting trade-off.
 
 \subsection{Comparison and lifecycle representation}
-\textbf{We compare the two views of the stream, test nearby detection thresholds, and select the number of lifecycle groups using a common shape metric.}
-A raw count is useful for showing the size of a peak, but the same count means different things across collection years. The adopted detector compares counts with a volume-adjusted expectation and requires support from two outlets. The sensitivity analysis varies the surprise, lift, and minimum share thresholds one at a time while holding the historical state series fixed. It reports agreement of event sets, so it cannot establish which threshold has the highest manual precision.
+The one-at-a-time sensitivity experiment changes one numerical parameter, rebuilds the relevant stages and compares the resulting episodes with the reference catalog. For instance, changing the prior share requires recomputing the expected counts before detection. Ablation starts from the same inputs and removes a decision condition or disables gap bridging. Its outputs show which rules contribute to the catalog under the reference settings. Section~\ref{sec:eval-protocol} gives the matching and evaluation protocol.
 
-Each event episode contributes 15 shares from five days before to nine days after its peak. Masked gaps are interpolated for this retrospective representation, and positions outside the recorded event series are padded with zeros. We normalize each vector to unit \(L_2\) norm. Assignment uses one minus the best cosine similarity between a trajectory and a centroid shifted by up to one day. Centroids are updated spectrally. The run compares \(K=3,4,5,6\) with a shift-aware silhouette and a secondary Davies--Bouldin diagnostic.
+Each event episode contributes 15 shares from five days before to nine days after its peak. Masked values within the event series are interpolated for this retrospective representation. Positions outside the available series are padded with zeros. We divide each nonzero vector by its \(L_2\) norm so that episodes with similar rise and decay can group together even when their absolute volumes differ. For normalized trajectory \(x\) and centroid \(c\), the assignment distance is
+\[
+ d(x,c)=1-\max_{h\in\{-1,0,1\}}\bigl\langle x,\widetilde{c}_h\bigr\rangle,
+\]
+where \(\widetilde{c}_h\) is the centroid shifted by \(h\) days, zero-padded and normalized again. The algorithm alternates nearest-centroid assignment with alignment of the assigned windows and spectral centroid updates, following the shape-based approach of K-Spectral Centroid clustering~\cite{yang2011patterns,paparrizos2015kshape}. We compare \(K=3,4,5,6\) using shift-aware silhouette for selection and Davies--Bouldin as a secondary diagnostic. Section~\ref{sec:eval-lifecycle} presents the profiles and their sizes.
+
+\subsection{Dashboard and article evidence}
+The Streamlit dashboard presents four views. The overview filters the ranked catalog by date, branch and available annotations such as corroboration or lifecycle. The episode detail view shows observed counts, the baseline, outlet contributions and links to original articles. The lifecycle view groups event episodes by their peak-aligned profiles. The validation view summarizes evaluation outputs and replays the saved event-day table for a selected date.
+
+The replay selects valid days that have both a forward Kleinberg burst state and a retrospective burst flag. Its alerts therefore show when the forward state coincides with a qualifying day in the archived analysis. Users can trace an alert from the ranked list to its daily count and expected count, then inspect the outlet-level evidence and original reporting.
 
 
 \section{Experimental Setup and Results}
 
-\subsection{Data partitioning and evaluation measures}
-\textbf{The study uses chronological observations for modeling and separate human samples for checking two different outputs.}
-The full 2023--2026 stream is used to build the retrospective catalog and the lexical vocabulary. We do not report a supervised train, validation, and test split or random cross-validation for this analysis. The event-clustering audit uses 663 articles published on 10 March 2026 and 693 published on 15 June 2026, with 1{,}032 consolidated reference groups. It scores the recorded configuration on the full 1{,}356-article sample. The audit has no held-out threshold tuning comparison and no completed independent agreement estimate for the planned 272 overlapping article reviews. Reference groups were merged across annotators with AI assistance to reconcile descriptions, using the annotation evidence independently of the predicted clusters.
+\subsection{Evaluation protocol and measures}
+\label{sec:eval-protocol}
 
-The second sample evaluates detected episodes. It contains the top 100 event episodes by burst weight and 15 randomly sampled episodes outside that group from each of the four years. Five reviewers are assigned the 160 episodes, with 32 episodes assigned to a second reviewer independently. Reviewers compare the chart, episode dates, and underlying articles to decide whether the increase concerns a coherent incident. Ambiguous cases are revisited, and disagreements are resolved after both original labels have been recorded. The annual samples give additional checks outside the top 100.
+\subsubsection*{Reference data and evaluation sequence}
 
-We report \(B^3\) and pairwise precision, recall, and F1 for event clustering~\cite{amigo2009comparison}. For the top \(K\) episodes, \(\mathrm{Precision@}K=\sum_{i=1}^{K}g_i/K\), where \(g_i=1\) means a verified trend. We will report 95\% Wilson intervals when all \(K\) decisions are resolved, and Cohen's \(\kappa\) on independently double-rated episodes. This design estimates precision among selected detections. It does not estimate recall over all possible real-world trends.
+We hold the frozen event assignments, coverage mask, routine flags and lexical vocabulary fixed. The reference detector uses the configuration in Section~IV and runs on the complete observation window~\cite{projectbaseline}. We audit event assignments first, because one incident split across several clusters may produce several weaker count series. We then compare detectors and rules on the same inputs, summarize the shape of the resulting episodes, and use reviewed intervals to measure precision at the top of the reference ranking. The labeled samples serve as evaluation references. Table~\ref{tab:eval-design} summarizes the inputs and units used in the experiments.
+
+\begin{table}[htbp]
+\centering
+\caption{Evaluation inputs, comparison units and endpoints}
+\label{tab:eval-design}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Evaluation & Reference and comparison unit & Endpoints \\
+\midrule
+Event clustering & 1,356 articles from two dates, grouped into 1,032 reference incidents & Article-level \(B^3\) and unordered-pair precision, recall and F1 \\
+Burst detection & Frozen catalog and daily coverage panels & Episode count, distinct events, and corroboration through linked term bursts \\
+Lifecycle grouping & 1,079 peak-aligned event episode windows & Shape-distance silhouette and Euclidean Davies--Bouldin index for \(K=3,\dots,6\) \\
+Sensitivity & 33 rows across five single-parameter sweeps, with one reference row in each sweep & Event and term episode counts and rank overlap under interval matching \\
+Ablation & Full detector and six variants on the reference event panel & Event-day and episode counts, exact episode Top-100 overlap, and human label coverage \\
+Episode validation & Top 100 ranked event episodes plus 15 additional episodes per year & Precision@25/50/100, Wilson intervals, and agreement between paired ratings \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection*{Metrics for article-to-event assignment}
+
+The audit pairs each article's frozen event assignment with a reference label. The reference sample contains 663 articles from 10 March 2026 and 693 from 15 June 2026. The group consolidated the reference groups from annotation evidence without consulting the predicted clusters and used AI assistance to reconcile the descriptions. Each of the 43 unassigned articles is evaluated as its own predicted singleton.
+
+For article \(i\), let \(C_i\) be its predicted cluster and \(G_i\) its reference cluster. \(B^3\) precision asks how much of \(C_i\) belongs to the correct incident. \(B^3\) recall asks how much of \(G_i\) is present in the predicted cluster. The implementation averages the fractions over articles~\cite{amigo2009comparison}:
+\[
+P_{B^3}=\frac{1}{n}\sum_{i=1}^n\frac{|C_i\cap G_i|}{|C_i|},
+\qquad
+R_{B^3}=\frac{1}{n}\sum_{i=1}^n\frac{|C_i\cap G_i|}{|G_i|}.
+\]
+Each article contributes once, including articles in singleton clusters.
+
+Pairwise scoring compares unordered pairs. A true positive (\(\mathrm{TP}\)) is a pair placed together in both partitions. A false positive (\(\mathrm{FP}\)) is a predicted co-assignment between two distinct reference incidents. A false negative (\(\mathrm{FN}\)) is a reference co-assignment split by the predicted partition. A group of size \(m\) contributes \(\binom{m}{2}\) pairs. This makes pairwise scoring particularly useful for exposing splits and merges in incidents with many reports~\cite{amigo2009comparison}. The code sums pair counts over reference groups, predicted groups and their intersections, then computes
+\[
+P_{\mathrm{pair}}=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}},
+\qquad
+R_{\mathrm{pair}}=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},
+\qquad
+F_1=\frac{2PR}{P+R}.
+\]
+The same harmonic mean is applied to \(B^3\) precision and recall. The pairwise result gives larger groups more influence because their pair counts grow with group size.
+
+\subsubsection*{Metrics for ranked episodes and reviewer agreement}
+
+The review set contains the 100 highest-ranked event episodes by burst weight and 60 additional episodes, sampled as 15 per year from outside that top group. Reviewers inspect the dates, the daily observed and expected counts, and representative articles. A positive label indicates a coherent incident with unusually high coverage in the displayed interval. We use precision at fixed cutoffs because the dashboard presents a ranked list and a reviewer can inspect a limited number of episodes~\cite{manning2008ir}. Let \(g_i\in\{0,1\}\) be the adjudicated label at rank \(i\).
+\[
+\operatorname{Precision@}K=\frac{1}{K}\sum_{i=1}^{K}g_i.
+\]
+For example, 92 positive judgments among the first 100 episodes give \(92/100=0.92\). Each reported cutoff has \(K\) usable judgments. The sampled population comprises episodes selected by the detector, so this protocol estimates precision within the evaluated rankings.
+
+For \(x\) positive judgments out of \(K\), set \(\hat p=x/K\) and \(z=1.96\). The 95\% Wilson score interval uses center \(c\) and half-width \(h\)~\cite{wilson1927}:
+\[
+c=\frac{\hat p+z^2/(2K)}{1+z^2/K},
+\qquad
+h=\frac{z}{1+z^2/K}
+    \sqrt{\frac{\hat p(1-\hat p)}{K}+\frac{z^2}{4K^2}}.
+\]
+We report \([c-h,c+h]\), bounded by zero and one. The interval summarizes uncertainty for the proportion at that cutoff. Repeated episodes from related news coverage can share evidence, so the interval is interpreted as a descriptive binomial interval for the reviewed rankings.
+
+We compute Cohen's \(\kappa\) from the original paired ratings before adjudication~\cite{cohen1960agreement}. For each binary label \(c\), let \(p_{1c}\) and \(p_{2c}\) be the proportions assigned by the first and second reviewers among the paired observations. If \(p_o\) is the fraction of pairs on which they agree, then
+\[
+p_e=\sum_{c\in\{0,1\}}p_{1c}p_{2c},
+\qquad
+\kappa=\frac{p_o-p_e}{1-p_e}.
+\]
+Here \(p_e\) is the agreement expected under independent assignments with the observed label proportions. Reporting it beside raw agreement makes the effect of a predominantly positive sample visible.
 
 \subsection{Event clustering audit}
-\textbf{The frozen event assignments score \(0.9330\) under \(B^3\) F1 and \(0.6347\) under pairwise F1.}
-The two measures answer different questions. \(B^3\) scores each article's neighborhood and includes singletons, whereas pairwise scoring concentrates on which article pairs were grouped together. Of the evaluated articles, 43 had no event assignment and were treated as separate predicted singletons. Pairwise recall is lower than pairwise precision, indicating more missed same-event pairs than incorrect same-event pairs in this sample. These aggregate values cannot identify the cause of every missed pair.
+
+The frozen assignments correctly link 457 of the 680 pairs placed in the same predicted cluster. They recover 457 of the 760 reference same-event pairs. Consequently, pairwise precision is \(457/680=0.6721\), pairwise recall is \(457/760=0.6013\), and pairwise F1 is 0.6347. The 303 missed links outweigh the 223 false co-assignments in this sample. This pattern makes fragmentation a useful error category to examine when interpreting the event bursts: splitting an incident across clusters divides its article count across several time series.
+
+The \(B^3\) scores in Table~\ref{tab:p3} show stronger agreement when each article receives equal weight. With \(B^3\) F1 of 0.9330, many articles have predicted neighborhoods close to the reference, even though the pair counts expose more errors in larger groups. For example, reference group \texttt{G0222} contains four articles. The system assigns three to one event and one to a second event. Only \(\binom{3}{2}=3\) of the \(\binom{4}{2}=6\) reference links survive. An article in the group of three still recovers three of its four reference members, including itself, under \(B^3\). In the full audit, the two dates and the composition of the reference sample define the scope of these estimates.
 
 \begin{table}[htbp]
 \centering
@@ -259,10 +449,13 @@ Pairwise & 0.6721 & 0.6013 & 0.6347 \\
 \end{table}
 
 \subsection{Detected episodes and corroboration}
-\textbf{The detector identifies 1{,}079 event episodes across 987 distinct events, alongside 1{,}930 term episodes.}
-The event counts by onset year are 74, 126, 261, and 618 for 2023 through 2026, respectively. Branch A corroborates all of the 50 highest-ranked event episodes, 96 of the top 100, and 64.78\% of all 1{,}079 event episodes. These are cross-branch agreement rates. The human precision table below separately measures whether the detections are justified by the underlying evidence.
+The reference detector identifies 1,079 event episodes across 987 distinct events, alongside 1,930 entity or phrase episodes. The event counts by onset year are 74, 126, 261, and 618 from 2023 through 2026, respectively. Multiple reporting peaks within an incident can contribute more than one episode.
 
-Figure~\ref{fig:burst} shows two examples. The entrance-exam event in Ho Chi Minh City spans 31 May--2 June 2026, with 87 articles across the three outlets during the detected interval. Its peak is 1 June, and the forward filter first qualifies on 31 May. The second example is a detected football coverage episode. Its highlighted interval covers only the selected episode even though the same event cluster has reporting outside it.
+For each event episode \(i\), let \(c_i=1\) if a term linked through the event's articles also has a burst overlapping the event interval expanded by one day on each side. Otherwise set \(c_i=0\). The corroboration rate for a set \(D\) of event episodes is \(\sum_{i\in D}c_i/|D|\). The two branches agree on 699 of the 1,079 event episodes (64.78\%) and on 96 of the first 100 by burst weight. The difference of 31.22 percentage points shows that high-ranked episodes more often have a temporally matching lexical signal. Both branches use the same articles. Table~\ref{tab:p7human} reports a separate assessment by human reviewers.
+
+The left panel of Figure~\ref{fig:burst} shows \texttt{TR\_EV\_0001}, the Ho Chi Minh City entrance-exam episode. The three outlets published 10, 42 and 35 articles from 31 May through 2 June 2026. At the peak on 1 June, the 42 articles represented 6.13\% of the daily corpus and the baseline expected 1.76 articles. The forward rule first qualifies one day earlier, on 31 May.
+
+The right panel shows \texttt{TR\_EV\_0002}, coverage of the Vietnam--Malaysia football match, from 16 to 19 August 2026. On 18 August the event still receives 23 articles, but the expected count is 14.11. The resulting lift of 1.63 falls below the threshold of 2.5. The quiet day is bridged because both neighboring days qualify. The peak share is 6.58\% on 16 August. The largest raw count is 46 articles on 19 August, when the share is 6.08\% of a larger daily corpus. This case illustrates why the catalog records the date of peak share and the maximum daily count as separate fields.
 
 \begin{figure}[htbp]
 \centering
@@ -271,9 +464,37 @@ Figure~\ref{fig:burst} shows two examples. The entrance-exam event in Ho Chi Min
 \label{fig:burst}
 \end{figure}
 
+\subsubsection*{Negative Binomial comparison}
+
+We test whether allowing extra variation in daily counts can suppress weak alerts while retaining episodes that reviewers confirmed. The comparison rebuilds the event catalog with the same daily counts, expected values, Kleinberg states, remaining burst rules and grouping settings. The lexical episodes are fixed. We estimate the NB2 dispersion using maximum likelihood on 124{,}666 valid event-day observations through each event's last article, with the expected counts fixed. The estimate is 0.1601. The trial grid spans eight positive dispersion values from 0.05 to 1.00 alongside Poisson at zero dispersion~\cite{statsmodelsnb2,projectnb2}.
+
+The comparison uses 159 historical Phase 7 judgments, with \(T=126\) confirmed and \(F=33\) rejected Poisson episodes. The script associates each candidate with the first matching Poisson episode for the same event with overlapping dates. If \(T_r,F_r\) are the confirmed and rejected episodes retained, the three measures are precision among retained episodes, \(T_r/(T_r+F_r)\), retention of confirmed episodes, \(T_r/T\), and removal of rejected episodes, \((F-F_r)/F\). These measures track losses in a labeled Poisson reference sample.
+
+At dispersion 0.1601, the burst event-day count falls from 1{,}229 to 815 and the episode count from 1{,}079 to 755, a 30.03\% decrease in episodes. Precision among retained judgments rises from \(126/159=79.25\%\) to \(110/136=80.88\%\). The trial keeps \(110/126=87.30\%\) of confirmed episodes and removes \(7/33=21.21\%\) of rejected episodes. For example, in episode \texttt{TR\_EV\_0069}, a rejected alert about coverage of an Asian futsal quarter-final, the highest NB2 surprise is 2.989 across the original interval, below the cutoff of 3. Across all removed judgments, the detector also loses 16 confirmed episodes. Figure~\ref{fig:nb2-handoff} shows the resulting trade-off. The primary Precision@\(K\) results use the separately adjudicated Poisson ranking in Section~VI.6.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig13_negbin_tradeoff.png}
+\caption{Poisson--NB2 comparison using 159 historical judgments~\cite{projectnb2}. The left panel shows burst event-days and episodes. The right panel shows precision among retained judgments, confirmed-episode retention and rejected-episode removal.}
+\label{fig:nb2-handoff}
+\end{figure}
+
 \subsection{Lifecycle shapes}
-\textbf{Four groups give the best silhouette among the tested settings, and short spikes are the largest group.}
-The selected shape solution achieves a silhouette of 0.3780. Three groups give a lower Davies--Bouldin index, so these two criteria do not select the same model. Four was chosen according to the stated silhouette criterion. The scores are fairly close, so these groups are descriptive patterns in this sample rather than a universal news taxonomy.
+\label{sec:eval-lifecycle}
+
+We test whether the shapes around observed peaks have a compact description that can be inspected in the dashboard. Following the peak-aligned comparison in Section~V, we tested \(K=3,4,5,6\) on the same 1,079 event windows~\cite{yang2011patterns,projectbaseline}. Each solution uses ten initializations and permits shifts of at most one day when comparing shapes. For episode \(i\), \(a_i\) is the average distance to other members of its cluster and \(b_i\) is the lowest average distance to the members of another cluster. The mean silhouette is~\cite{rousseeuw1987silhouettes}
+\[
+\operatorname{Silhouette}=\frac{1}{n}\sum_{i=1}^{n}
+    \frac{b_i-a_i}{\max(a_i,b_i)}.
+\]
+The implementation evaluates this measure with a precomputed, shift-aware distance matrix. It gives a higher value when members are closer to their cluster than to the nearest alternative.
+
+We also report the Davies--Bouldin index using the normalized input vectors in Euclidean space~\cite{davies1979cluster}. If \(S_j\) is the mean distance from members of cluster \(j\) to their Euclidean centroid \(m_j\), the index is
+\[
+\mathrm{DB}=\frac{1}{K}\sum_{j=1}^{K}\max_{\ell\ne j}
+                \frac{S_j+S_\ell}{\lVert m_j-m_\ell\rVert_2}.
+\]
+Smaller values indicate more separation relative to within-cluster scatter. Table~\ref{tab:k} records the highest silhouette at \(K=4\) and the lowest Davies--Bouldin index at \(K=3\). We select four groups using the silhouette because it evaluates the shift-aware geometry used in the clustering. The close scores across \(K\) support treating the four groups as a description of this catalog.
 
 \begin{table}[htbp]
 \centering
@@ -284,14 +505,14 @@ The selected shape solution achieves a silhouette of 0.3780. Three groups give a
 Groups \(K\) & Silhouette (higher is better) & Davies--Bouldin (lower is better) \\
 \midrule
 3 & 0.3666 & 1.8497 \\
-\textbf{4} & \textbf{0.3780} & 1.9451 \\
+4 & 0.3780 & 1.9451 \\
 5 & 0.3735 & 1.9695 \\
 6 & 0.3723 & 2.0665 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The fitted groups contain 559 flash spikes (51.81\%), 326 shocks followed by gradual decay (30.21\%), 102 sustained or multi-wave profiles (9.45\%), and 92 profiles labeled build-up and peak (8.53\%). These names summarize centroid geometry. The plotted window includes days outside the selected episode, so a multi-wave profile can arise even when the selected episode is short.
+The flash-spike group concentrates coverage near day zero and contains \(559/1079=51.81\%\) of episodes. The shock-and-decay group contains 326 episodes (30.21\%) with more post-peak activity. The sustained or multi-wave group contains 102 (9.45\%) and has a longer tail. The remaining 92 (8.53\%) carry the build-up-and-peak label in the catalog and show a marked secondary rise in the fitted centroid. Figure~\ref{fig:shapes} displays the full 15-day window, so the profiles can include coverage outside the detected episode. The names are descriptions of these fitted patterns.
 
 \begin{figure}[htbp]
 \centering
@@ -300,52 +521,137 @@ The fitted groups contain 559 flash spikes (51.81\%), 326 shocks followed by gra
 \label{fig:shapes}
 \end{figure}
 
-\subsection{Quarterly coverage, sensitivity, and detection timing}
-\textbf{The highest-ranked events are fairly stable under moderate threshold changes, while the total number of detected events depends on the surprise cutoff.}
-The Top-100 event sets retain 87\%--100\% of their reference members across the tested settings. The two surprise variants produce 1{,}448 and 609 distinct trending events, compared with 987 under the reference setting. Their overlap rates are 91\% and 87\%, respectively. Varying the lift or share threshold preserves 98\%--100\% of the reference Top 100. This comparison concerns membership, not rank order or verified accuracy.
+\subsection{Quarterly coverage, sensitivity, ablation, and detection timing}
 
-We also summarize episode onsets by quarter and divide their counts by the number of non-routine articles on valid days. This is a retrospective grouping of one catalog. The detector was not fitted or rerun independently for each quarter. From Q3 2025 through Q3 2026, the observed rate is 3.21--3.45 episodes per 1{,}000 articles. Q4 2026 covers only 37 valid days. Differences in outlet coverage and in the full-corpus vocabulary limit the interpretation of these comparisons.
+\subsubsection*{Quarterly coverage and detection timing}
 
-Of the 1{,}079 cataloged event episodes, the forward filter qualifies 102 (9.45\%) before the retrospective peak and 977 (90.55\%) on that day. This measures timing relative to peaks of episodes already identified retrospectively. It is not a prospective recall estimate or a count of all false alerts.
+We group the start dates of event episodes by quarter to show how catalog yield changes as corpus volume and observed time vary. Counts describe review workload, while division by article volume gives a common exposure unit across quarters. If \(N_q\) is the total number of non-routine articles on valid days in quarter \(q\) and \(E_q\) is the number of episode starts, the rate is \(1000E_q/N_q\). For the partial final quarter, 68 starts over 24,111 articles give 2.82 per 1,000 articles. That quarter contains 37 valid days. Figure~\ref{fig:quarterly-current} shows the raw counts and rates separately. Each quarter is a slice of the same retrospective catalog.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig10_online_timeliness_and_archetypes.png}
-\caption{Detection timing relative to the retrospective episode peak, and entity or phrase corroboration within each lifecycle group. The two panels use the cataloged event episodes as their reference population.}
-\label{fig:timing}
+\includegraphics[width=0.94\textwidth]{fig16_quarterly_coverage.pdf}
+\caption{Episode starts and starts per 1,000 non-routine articles on valid days. The shaded band marks the partial quarter ending in November 2026.}
+\label{fig:quarterly-current}
 \end{figure}
 
-\subsection{Human trend validation}
-\textbf{The human audit measures whether the chart and article evidence support each detected trend.}
-At the time of the verified run, the review sheet had 160 episodes and no completed judgments. The cells in Table~\ref{tab:p7human} are reserved for statistics produced after independent review and adjudication. The reviewer design and the automatically computed results above are complete.
+For an episode \(i\), the lead time in calendar days is \(L_i=t_i^{\mathrm{peak}}-t_i^{\mathrm{first}}\). The first qualifying day is identified by the forward Kleinberg filter and the daily thresholds within the episode's retrospective interval. The peak is the day with the greatest observed volume share within that interval. Of the 1,079 event episodes, 102 had \(L_i>0\) (9.45\%) and 977 had \(L_i=0\) (90.55\%). The mean lead was 0.129 days. These timings apply to episodes already present in the retrospective catalog, under the recorded coverage mask and vocabulary~\cite{projectbaseline}. In this setting, most alerts identify unusual coverage on the day of the observed peak, with about one in ten preceding it.
+
+\subsubsection*{One-at-a-time sensitivity}
+
+We use one-at-a-time sensitivity to see how individual settings affect review workload and the top of the ranking around the reference configuration. It isolates each change at that operating point. Interactions between parameters require a joint design~\cite{saltelli2010perfunctory}. The reference detector uses Kleinberg \(s=2.5\), minimum lift 2.5, Poisson surprise threshold \(S=3\) (\(\alpha=10^{-3}\)), a minimum of three articles per day, and prior share \(p_0=0.002\). For every trial, we modify one of these five values and keep the remaining settings fixed. There are 33 table rows, comprising 28 non-reference trials and one reference row per sweep. The five configured grids appear in Table~\ref{tab:sensitivity-grid}~\cite{projectbaseline}.
 
 \begin{table}[htbp]
 \centering
-\caption{Phase 7 human validation. Fill the result cells after the audit.}
+\caption{One-at-a-time sensitivity grid. The reference value appears in each row.}
+\label{tab:sensitivity-grid}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+Parameter & Reference & Tested values \\
+\midrule
+Kleinberg multiplier \(s\) & 2.5 & 1.5, 2, 2.25, 2.5, 2.75, 3, 4 \\
+Minimum lift & 2.5 & 1.5, 2, 2.25, 2.5, 2.75, 3, 4 \\
+Poisson surprise \(S\) & 3 & 2, 2.5, 2.75, 3, 3.25, 3.5, 4, 5 \\
+Minimum daily articles & 3 & 2, 3, 4, 5 \\
+Prior volume share \(p_0\) & 0.002 & 0.0005, 0.001, 0.0015, 0.002, 0.003, 0.004, 0.008 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Each non-reference trial reruns the detector in both branches, segments the resulting burst days, ranks the episodes, and rebuilds cross-branch links. Changing \(p_0\) also rebuilds the Phase 4 baselines. The event and term eligibility filters remain at their reference values. For example, the term panel requires a maximum of at least three articles on some day. The trial with a two-article detector threshold therefore applies to that fixed term panel.
+
+For each reference event episode, the matcher finds the best-ranked trial episode from the same event whose dates intersect the reference dates. Dates are inclusive and the tolerance is zero. Let \(r_v(e)\) be the rank of that match for episode \(e\), with \(r_v(e)=\infty\) when there is no match. For a reference list with \(K\) episodes, the reported overlap is
+\[
+O_K(v)=\frac{1}{K}\sum_{e\in T_{K,0}}\operatorname{ind}(r_v(e)\leq K).
+\]
+The indicator is one when its condition holds and zero otherwise. For instance, 99 matched entries among the 100 highest-ranked reference episodes give \(O_{100}=0.99\). The matcher evaluates reference episodes individually and can associate two reference episodes with one trial episode. The metric describes ranking stability under interval matching.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig11_sensitivity_current.png}
+\caption{The five one-at-a-time sweeps on the 1,079-episode reference. Panels compare event episode counts, Top-100 overlap under interval matching, and the fraction of episodes first detected before their peak.}
+\label{fig:sensitivity-current}
+\end{figure}
+
+The surprise threshold and prior share change the number of episodes substantially even at adjacent settings. Moving the surprise threshold from 3 to 2.75 gives 1,226 episodes and 99\% Top-100 overlap. Moving it to 3.25 gives 932 episodes and 98\% overlap. Changing \(p_0\) to 0.0015 or 0.003 gives 1,358 or 778 episodes, with 98\% or 95\% overlap. The highest-ranked episodes remain more stable than the catalog size in these local comparisons.
+
+The two multipliers adjacent to \(s=2.5\) give 1,064 episodes at 2.25 and 1,081 at 2.75, with 97\% and 98\% Top-100 overlap. A larger perturbation to \(s=1.5\) reduces the catalog to 668 episodes. This local stability of the Kleinberg multiplier near 2.5 matters more for small adjustments to the reference configuration~\cite{kleinberg2003bursty}. Raising the lift floor to 4, however, gives 1,036 episodes and only 81\% Top-100 overlap. Article floors of 2, 3 and 4 each give 1,079 episodes and full Top-100 overlap. These sweeps document the operating point and the effect of moving each setting individually. The labeled review remains an evaluation of the fixed reference setting.
+
+\subsubsection*{Ablation of burst criteria and gap bridging}
+
+Ablation measures which criteria currently exclude detections and which rules change episode boundaries. Each trial removes one component so the comparison measures its incremental contribution under the remaining criteria~\cite{projectbaseline}. We held the daily panels, article assignments, masks and term episodes fixed. The seven configurations consist of the full detector, five variants that each remove one daily criterion, and a variant that turns off gap bridging. Each variant recomputes the event episodes and their cross-branch links. The full configuration reproduces the reference catalog on the same inputs.
+
+We count an event-day once per \((\mathrm{event\ ID},\mathrm{date})\) with a burst flag. We count one episode per segmented interval. To compare the Top 100, the evaluator identifies each episode by its event ID, start date and end date. Let \(A_K\) and \(B_K\) be the sets of these exact keys in the full and ablated Top-\(K\) lists. The metric is \(|A_K\cap B_K|/|A_K|\). A change to either boundary changes the key, even when the two intervals intersect. This definition captures boundary changes from gap bridging.
+
+\begin{table}[htbp]
+\centering
+\caption{Structural effect of removing one component. Burst days count event--date pairs. Top-100 overlap uses exact episode keys and the last column counts reusable Phase 7 labels.}
+\label{tab:ablation-current}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xrrrr@{}}
+\toprule
+Configuration & Burst days & Episodes & Top-100 overlap & Labeled / 100 \\
+\midrule
+Full detector & 1,229 & 1,079 & 100\% & 100 \\
+Remove Poisson criterion & 2,652 & 1,995 & 64\% & 64 \\
+Remove Kleinberg state criterion & 1,232 & 1,082 & 100\% & 100 \\
+Remove minimum lift & 1,234 & 1,080 & 96\% & 96 \\
+Remove minimum volume share & 1,229 & 1,079 & 100\% & 100 \\
+Remove minimum outlet support & 1,353 & 1,193 & 96\% & 96 \\
+Disable gap bridging & 1,229 & 1,103 & 82\% & 82 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Removing the Poisson criterion has the largest structural effect among the tested variants. It adds 1,423 burst event-days and 916 episodes. Removing the Kleinberg state criterion adds three event-days and three episodes, with all 100 reference episode keys retained at the top. The variant still uses the Kleinberg-derived weight for ranking. This measures the incremental effect of the state criterion with the other conditions and the ranking rule in place. Removing outlet support adds 114 episodes. Removing lift or share has a small or zero net effect with the other conditions active. Disabling gap bridging leaves the same 1,229 burst event-days but yields 24 more episodes. Days still qualify individually, while the intervals split across interruptions.
+
+Labels transfer only when the event identifier and both interval boundaries match a reviewed episode. Coverage at cutoff \(K\) is the number of usable transferred judgments divided by \(K\). After removing Poisson, 64 of the top 100 have usable judgments and 58 of those are positive. The subset proportion is \(58/64=90.63\%\). A Precision@100 comparison requires all 100 judgments, so the ablation is interpreted through changes in catalog size, exact rank overlap and label coverage.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{fig15_ablation_episode_counts.pdf}
+\caption{Episode volume for the full detector and six variants on the same reference inputs. The vertical line indicates the 1,079 reference episodes.}
+\label{fig:ablation-counts}
+\end{figure}
+
+\subsection{Human trend validation}
+The final Phase 7 evaluation uses 160 reviewed episodes, including 36 with two ratings. The group approved the original judgment for sample 4 with the URL discrepancy recorded. For samples 132 and 139, the primary judgment supplies the adjudicated label. All three ranked cutoffs in Table~\ref{tab:p7human} use the resulting judgments.
+
+Among the 36 paired ratings, both reviewers marked 32 episodes positive and two negative. The remaining two pairs disagree, one in each direction. Thus \(p_o=34/36=0.9444\) and each reviewer has the same marginals, 33 positive and three negative. The expected agreement is \((33/36)^2+(3/36)^2=0.8472\), giving \(\kappa=0.6364\) before adjudication. The common preference for the positive label explains the difference between raw agreement and chance-corrected agreement.
+
+The top 50 include 47 confirmed episodes, yielding the highest precision of the three cutoffs. The Wilson interval for the 25-episode cutoff is wider because its denominator is smaller. The results support reviewing the top of the ranking first. The three cutoffs are nested and their intervals overlap. They show how review yield changes with the inspection budget within this catalog. Recall would require a reference set that also includes incidents the detector did not retrieve~\cite{manning2008ir}.
+
+\begin{table}[htbp]
+\centering
+\caption{Phase 7 human validation on the frozen event catalog}
 \label{tab:p7human}
 \begin{tabularx}{\textwidth}{@{}Xlll@{}}
 \toprule
-Metric & Planned sample & Result & 95\% Wilson interval \\
+Metric & Sample & Result & 95\% Wilson interval \\
 \midrule
-Precision@25  & 25 episodes  & & \\
-Precision@50  & 50 episodes  & & \\
-Precision@100 & 100 episodes & & \\
-Cohen's \(\kappa\) & 32 paired episodes & & \textup{Not applicable} \\
+Precision@25  & 25 episodes  & 92\% (23/25)  & 75.03\%--97.78\% \\
+Precision@50  & 50 episodes  & 94\% (47/50)  & 83.78\%--97.94\% \\
+Precision@100 & 100 episodes & 92\% (92/100) & 85.00\%--95.89\% \\
+Cohen's \(\kappa\) & 36 paired episodes & 0.6364 & \textup{Not applicable} \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \clearpage
 \section{Conclusion}
-\textbf{Judge a news burst against its local baseline and the amount of news collected that day, then inspect the articles behind it.}
-On 463{,}995 clean articles, the system recovered 1{,}079 event episodes and four descriptive lifecycle groups. Separating crawler gaps from observed zeros and using a volume-adjusted baseline make detections easier to interpret across years. Corroboration between the branches strengthens the evidence for many high-ranked episodes.
+Across 463{,}995 cleaned articles, the pipeline identifies intervals of unusual editorial attention and links each ranked interval to its daily counts, baseline and supporting articles. The three research questions lead to the following conclusions.
 
-The main limits are uneven coverage across outlets, possible event fragmentation from the 14-day age cap, and retrospective preprocessing. The historical mask uses a centered window, and the lexical vocabulary uses the full corpus. A prospective evaluation would need a time-local vocabulary and coverage checks, along with an independently defined reference for both missed detections and false alerts.
+\begin{enumerate}
+\item Event identity. On the 1{,}356-article audit, the frozen assignments reach \(B^3\) F1 of 0.9330 and pairwise F1 of 0.6347. Most article neighborhoods agree with the reference, while the pairwise errors show that splitting reports of one incident or mixing reports of different incidents can distort their daily time series.
+\item Burst detection. The volume-adjusted Poisson reference finds 1{,}079 event episodes across 987 incidents, and the term branch corroborates 699 of them. The Poisson cutoff and the prior share change catalog size substantially in the sensitivity sweeps. Removing the Poisson rule adds 916 episodes and retains only 64 of the original Top-100 keys. Removing the Kleinberg state criterion adds three episodes with full Top-100 overlap at the reference settings, where the state-derived weight still orders the episodes. NB2 reduces the number of alerts, with some loss of reviewer-confirmed episodes in the historical comparison.
+\item Interpretation and validation. Four fitted lifecycles summarize patterns of rise and decay, and flash spikes account for 559 of 1{,}079 event episodes. Reviewers confirm 23 of the top 25, 47 of the top 50 and 92 of the top 100 episodes. The combination of ranking, lexical corroboration and links to source articles helps a reviewer decide which alerts to inspect and why.
+\end{enumerate}
 
+The results describe publishing activity across the three monitored outlets. Collection coverage varies, and the fixed event-matching window can fragment longer stories. The 1{,}356-article audit covers two dates, and the human episode review samples detections from the existing catalog. The centered coverage audit and the corpus-wide vocabulary also make the reported replay retrospective. A prospective evaluation would use coverage and vocabulary available at the time of each alert and a reference sample that includes missed incidents.
+
+\clearpage
 \section{Contributors and Repository}
-The contributor list follows the eight names and student IDs on the approved cover. The project repository contains the analytical workflow, the evaluation summaries, and the dashboard. The reproduced numerical results through Phase 7 are from commit \texttt{db830b9} using the existing clean articles and event assignments.
+Table~\ref{tab:contributors} records the eight contributors. The project combines corpus preparation, event and term series, the reference detector and its controlled comparisons, human review, lifecycle analysis, and the interactive dashboard.
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
 \caption{Project contributors}
 \label{tab:contributors}
@@ -365,8 +671,34 @@ No. & Full name & Student ID \\
 \end{tabular}
 \end{table}
 
-\noindent\href{https://github.com/henry04012006/Vietnamese-News-Trend-Analysis-Prediction/tree/refactor/unsupervised-trend-timeseries}{\textbf{GitHub repository.}}
-\href{https://github.com/henry04012006/Vietnamese-News-Trend-Analysis-Prediction/blob/db830b9/reports/phase7_results.md}{Verified Phase 7 results and figures.}
+\subsection*{Reproducibility}
+The reference code is pinned to commit \texttt{bbb5e40}. The core inputs are the frozen event assignments, lexical links, routine flags and daily coverage panels. The main numbers were checked against the event catalog and the Phase 3--7 outputs. Table~\ref{tab:repro-files} identifies the code and data needed to trace them. The Phase 7 workbook, catalog hash and adjudication record are matched to the same 160 samples. The supplementary comparison uses the saved NB2 code, configuration and result tables at commit \texttt{7c89dd7}~\cite{projectbaseline,projectnb2}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Implementation and result sources used in the report}
+\label{tab:repro-files}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Stage & Reproducibility input & Evidence used in this report \\
+\midrule
+Event audit and detector &
+\path{clustering.yaml}, \path{timeseries.yaml}, \path{trend_detection.yaml} &
+Phase 3B audit and Phase 5 frozen catalog and summary \\
+Lifecycle and controlled trials &
+\path{lifecycle_patterns.yaml}, \path{sensitivity.yaml}, \path{ablation.yaml} &
+Phase 6 summary, one-at-a-time CSV, and adjudicated ablation summary \\
+Phase 7 validation &
+\path{07_run_unsupervised_evaluation.py}, Phase 7 workbook and adjudication record &
+Frozen sample manifest and \path{phase7_evaluation_summary.json} \\
+NB2 comparison &
+\path{05b_compare_poisson_vs_negbin.py} and NB2 dispersion grid at \texttt{7c89dd7} &
+\path{phase5_negbin_comparison.csv} and its JSON summary \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\href{https://github.com/henry04012006/Vietnamese-News-Trend-Analysis-Prediction/tree/main}{Project repository and dashboard instructions.}
 
 \bibliographystyle{plain}
 \bibliography{references}

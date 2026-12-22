@@ -12,6 +12,17 @@ Dự án phát hiện **những đợt đưa tin tăng bất thường** trên b
 - **Phạm vi** gồm 463.995 bài đã làm sạch từ 01/01/2023 đến 07/11/2026. Ngày cuối mới được thu thập một phần.
 - **Chuẩn bị dữ liệu** gồm chuẩn hóa URL, mã bài, văn bản Unicode và giờ đăng theo múi giờ Việt Nam, sau đó loại bản ghi thiếu nội dung, trang không phải bài báo và bài trùng.
 
+### Cấu trúc thư mục
+
+| Thư mục | Nội dung |
+| --- | --- |
+| `data/processed/` | Đầu vào gồm `articles_clean.parquet`, `coverage_daily.csv`, `article_events.parquet` và `events.parquet`. Các thư mục `timeseries/`, `trends/` và `patterns/` chứa đầu ra cho dashboard và thực nghiệm. |
+| `data/annotations/event_clustering_1356/` | Mẫu 1.356 bài trong `phase3_annotation_1356.csv`, nhãn `gold_labels.csv` và `validation_report.json` để đối chiếu kết quả gom cụm Phase 3B. |
+| `data/annotations/trend_precision_samples/` | Workbook nhãn Phase 7 `phase7_trend_precision_160_merged_final.xlsx`. Ablation đọc trực tiếp workbook ở bước đánh giá có nhãn. |
+| `data/interim/` | Các bảng trung gian và tóm tắt theo phase. `phase7_review/` giữ CSV mẫu và manifest để đối chiếu workbook với đúng danh mục burst. |
+
+Dữ liệu chạy và nhãn được lưu ngoài Git. Xem [cấu hình đường dẫn](configs/paths.yaml) và [schema các bảng giữa các phase](docs/data_contract.md).
+
 ## Pipeline
 
 ### Phase 2 · Kiểm tra độ phủ và lọc bản tin định kỳ
@@ -63,7 +74,14 @@ Dự án phát hiện **những đợt đưa tin tăng bất thường** trên b
 
 - **1.079** đợt bùng phát theo sự kiện và **1.930** đợt theo thực thể hoặc cụm từ.
 - **96/100** đợt theo sự kiện xếp hạng cao nhất có tín hiệu hỗ trợ từ nhánh thực thể và cụm từ. Tỷ lệ này đo mức đồng thuận giữa hai nhánh dùng chung dữ liệu bài báo.
-- Báo cáo đã ghi kết quả kiểm tra gom cụm và chuẩn bị mẫu đánh giá burst. Bảng Precision@K còn chờ hoàn tất chấm thủ công. Xem [báo cáo cuối kỳ](reports/final_report/main.tex).
+- Phase 7 đã đối chiếu 160 mẫu. Precision@25/50/100 của danh mục Poisson lần lượt là **92%**, **94%** và **92%**. Xem [kết quả Phase 7](reports/phase7_results.md) và [báo cáo cuối kỳ](reports/final_report/main.tex).
+
+## Đầu vào và phạm vi kiểm chứng
+
+- **Phase 3B** dùng nhãn về bài nào cùng sự kiện. Tập nhãn này được lưu ngoài Git và là đầu vào bắt buộc của `make pipeline`.
+- **Phase 7 tự động** tổng hợp kết quả và xuất mẫu để chấm. Bộ kiểm thử có dữ liệu giả lập cho phép kiểm tra cách tính Precision@K. Kết quả Precision@K trên dữ liệu thật phải dựa trên nhãn đúng với danh mục và mẫu đang đánh giá. Xem [hướng dẫn gán nhãn](docs/annotation_guidelines.md).
+- **Reranker Phase 3B** là thử nghiệm riêng. Script chính dùng `article_events.parquet` đã chuẩn bị. Đầu vào, mô hình và lệnh của reranker nằm trong [báo cáo thử nghiệm](reports/phase3b_reranker_report.md).
+- **Ablation có nhãn** dùng bước `--evaluate-only` với dữ liệu chấm Phase 7 tương ứng. Xem [hướng dẫn ablation](docs/experiment_status.md).
 
 ## Chạy dự án
 
@@ -72,19 +90,14 @@ Dùng Python 3.10 trở lên và `make`. Chạy từ thư mục gốc của repo
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e '.[dashboard]'
+python -m pip install -e '.[dashboard,ablation]'
 ```
 
-`make pipeline` chạy Phase 2–7 từ dữ liệu nhóm đã làm sạch, bảng gán sự kiện và tập nhãn Phase 3. Các tệp dữ liệu này được lưu ngoài Git. Đặt chúng theo [`configs/paths.yaml`](configs/paths.yaml).
-
-| Thư mục | Tệp đầu vào |
-| --- | --- |
-| `data/processed/` | `articles_clean.parquet`, `coverage_daily.csv`, `article_events.parquet`, `events.parquet` |
-| `data/annotations/event_clustering_1356/` | `gold_labels.csv`, `validation_report.json` |
+`make pipeline` chạy Phase 2–7 từ dữ liệu đã làm sạch, bảng gán sự kiện và tập nhãn Phase 3B ở trên. Phase 7 đọc CSV trong `data/interim/phase7_review/` khi tính Precision@K. Đối chiếu workbook với mẫu trước khi chuyển nhãn sang CSV.
 
 ```bash
 make pipeline
-python -m streamlit run dashboard/app.py
+make dashboard
 make test
 ```
 
@@ -92,7 +105,7 @@ Các đầu ra chính trong `data/processed/` gồm chuỗi theo ngày ở `time
 
 ## Chạy lại sensitivity và ablation
 
-Chạy `make pipeline` để chuẩn bị dữ liệu cho hai thí nghiệm.
+Hai thí nghiệm dùng các bảng Phase 2–4 đã có. Khi chưa có các bảng này, chạy `make pipeline` để tạo chúng.
 
 - **Sensitivity** thay từng tham số một trên cấu hình gốc. Kết quả tổng hợp nằm ở `reports/phase_summaries/p5_sensitivity_oat.csv`. Xem [bàn giao sensitivity](reports/handoff/p2_sensitivity.md).
 - **Ablation** bỏ từng điều kiện phát hiện hoặc tắt bước nối ngày để đo ảnh hưởng lên các đợt bùng phát. Chạy thử với `--smoke` trước. Khi chạy trên toàn bộ dữ liệu, bỏ `--smoke` và dùng một `--run-id` mới. Xem [hướng dẫn ablation](docs/experiment_status.md).
@@ -103,4 +116,16 @@ python scripts/05b_sensitivity_analysis.py
 python scripts/run_ablation.py --run-id main-smoke --smoke
 ```
 
-Dùng bảng nhãn Phase 7 để đánh giá các đợt được phát hiện. Kết quả tự động vẫn có thể chạy trong khi chờ hoàn tất nhãn thủ công.
+Sensitivity có thể đọc CSV đã đối chiếu tại `data/interim/phase7_review/phase7_trend_precision_160.csv` qua `--labels`. Để chỉ chấm lại ablation, dùng `--evaluate-only` với ID của run đã hoàn thành. Trình đánh giá đọc workbook Phase 7 theo cấu hình và nhận `--phase7-xlsx` nếu cần dùng tệp khác.
+
+## So sánh Poisson và Negative Binomial
+
+Poisson là cấu hình chính. Thực nghiệm NB2 thay cách tính điểm bất thường ở nhánh sự kiện và giữ các điều kiện còn lại, bao gồm đối chiếu với danh mục nhánh từ đã có. Kết quả đã lưu dùng 159 nhãn lịch sử. Xem [bảng so sánh](reports/phase_summaries/phase5_negbin_comparison.csv).
+
+Chạy từ thư mục gốc sau khi đã có chuỗi Phase 4 và danh mục Phase 5. Dùng thư mục đầu ra riêng để giữ bảng của lần bàn giao.
+
+```bash
+python scripts/05b_compare_poisson_vs_negbin.py --output-dir results/negbin
+```
+
+Tuỳ chọn `--phase7-csv` nhận CSV có nhãn `label_primary` và mã đợt tương ứng với danh mục Poisson. Precision@K chính trong báo cáo lấy từ lần đánh giá riêng trên 160 nhãn đã phân xử.
