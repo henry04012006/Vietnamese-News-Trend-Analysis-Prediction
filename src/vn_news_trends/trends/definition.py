@@ -24,6 +24,8 @@ import numpy as np
 class TrendDefinitionParams:
     alpha: float = 0.001
     min_expected_lambda: float = 0.05
+    detector: str = "poisson"  # "poisson" (canonical) or "negbin" (NB2)
+    negbin_dispersion_alpha: float = 0.1601
     kleinberg_s: float = 2.5
     kleinberg_gamma: float = 1.0
     zscore_window: int = 14
@@ -43,12 +45,20 @@ class TrendDefinitionParams:
     @classmethod
     def from_yaml_dict(cls, cfg: Dict[str, Any]) -> "TrendDefinitionParams":
         ps = cfg.get("poisson_surprise", {})
+        nb = cfg.get("negbin_surprise", {})
         kl = cfg.get("kleinberg", {})
         rz = cfg.get("robust_zscore", {})
         tc = cfg.get("trend_criteria", {})
+        use_nb = bool(nb.get("enabled_as_primary", False))
         return cls(
-            alpha=float(ps.get("alpha", 0.001)),
-            min_expected_lambda=float(ps.get("min_expected_lambda", 0.05)),
+            alpha=float(nb.get("alpha", ps.get("alpha", 0.001)) if use_nb else ps.get("alpha", 0.001)),
+            min_expected_lambda=float(
+                nb.get("min_expected_lambda", ps.get("min_expected_lambda", 0.05))
+                if use_nb
+                else ps.get("min_expected_lambda", 0.05)
+            ),
+            detector="negbin" if use_nb else "poisson",
+            negbin_dispersion_alpha=float(nb.get("dispersion_alpha", 0.1601)),
             kleinberg_s=float(kl.get("s", 2.5)),
             kleinberg_gamma=float(kl.get("gamma", 1.0)),
             zscore_window=int(rz.get("window_days", 14)),
@@ -97,13 +107,13 @@ def evaluate_burst_day_criteria(
     src_val = np.nan_to_num(sources_reached, nan=0.0)
 
     if omit_gate is not None and omit_gate not in {
-        "poisson", "kleinberg", "lift", "volume_share", "multisource"
+        "poisson", "negbin", "surprise", "kleinberg", "lift", "volume_share", "multisource"
     }:
         raise ValueError(f"Unknown burst gate: {omit_gate}")
 
     is_burst = (
         v
-        & (True if omit_gate == "poisson" else surp_val >= params.surprise_threshold)
+        & (True if omit_gate in {"poisson", "negbin", "surprise"} else surp_val >= params.surprise_threshold)
         & (True if omit_gate == "kleinberg" else kleinberg_state == 1)
         & (True if omit_gate == "lift" else lift_val >= params.min_lift_ratio)
         & (y_val >= params.min_daily_articles)
