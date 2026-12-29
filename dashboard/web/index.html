@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vietnamese News Burst Detection</title>
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="/static/tailwind.config.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <link rel="stylesheet" href="/static/styles.css?v=20261229b" />
+</head>
+<body class="relative bg-surface text-on-surface-body font-body text-body-md min-h-screen flex flex-col antialiased">
+
+  <!-- Sticky Top Chrome: Navbar + B1 Hero Banner + Per-view Controls -->
+  <div id="sticky-header" class="sticky top-0 z-30 border-b border-border" style="background: rgba(248, 250, 252, 0.94); backdrop-filter: blur(8px);">
+    <!-- Shared Top Navigation Bar -->
+    <header id="top-navbar" class="bg-surface-container-lowest text-on-surface border-b border-border">
+      <div class="max-w-container-max mx-auto px-6 h-[88px] flex items-center justify-between gap-6">
+        <a href="#overview" data-tab-link="overview" class="flex items-center shrink-0">
+          <img id="navbar-logo" src="/assets/logo-vnnbd.svg" alt="Vietnamese News Burst Detection" class="h-[70px] w-auto object-contain" />
+        </a>
+        <div class="flex items-center gap-4 h-full">
+          <nav aria-label="Điều hướng chính" class="flex items-center gap-1 sm:gap-3 h-full">
+            <button type="button" data-tab="overview" class="nav-tab h-full inline-flex items-center border-b-2 border-primary text-primary font-body text-[16px] font-semibold px-3.5 py-2 whitespace-nowrap transition-colors duration-200 cursor-pointer">
+              <span data-i18n="nav_overview">Tổng quan</span>
+            </button>
+            <button type="button" data-tab="event-detail" class="nav-tab h-full inline-flex items-center border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-body text-[16px] font-semibold px-3.5 py-2 whitespace-nowrap transition-colors duration-200 cursor-pointer">
+              <span data-i18n="nav_detail">Chi tiết sự kiện</span>
+            </button>
+            <button type="button" data-tab="lifecycles" class="nav-tab h-full inline-flex items-center border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-body text-[16px] font-semibold px-3.5 py-2 whitespace-nowrap transition-colors duration-200 cursor-pointer">
+              <span data-i18n="nav_lifecycles">Hình thái vòng đời</span>
+            </button>
+            <button type="button" data-tab="validation" class="nav-tab h-full inline-flex items-center border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-body text-[16px] font-semibold px-3.5 py-2 whitespace-nowrap transition-colors duration-200 cursor-pointer">
+              <span data-i18n="nav_validation">Kiểm chứng</span>
+            </button>
+          </nav>
+          <span class="h-6 w-px bg-border hidden sm:block" aria-hidden="true"></span>
+          <div id="lang-switch" role="group" aria-label="Language" class="inline-flex items-center rounded border border-border bg-surface-container-low p-0.5 shrink-0">
+            <button type="button" data-lang="vi" class="lang-btn px-2.5 py-0.5 rounded-sm bg-primary text-white font-label text-[12px] font-semibold cursor-pointer transition-colors">VI</button>
+            <button type="button" data-lang="en" class="lang-btn px-2.5 py-0.5 rounded-sm bg-transparent text-on-surface-body hover:text-on-surface font-label text-[12px] font-medium cursor-pointer transition-colors">EN</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- OVERVIEW Sticky Hero + Filter Bar -->
+    <div class="sticky-view-bar" id="stickyBar-overview">
+      <section class="relative w-full overflow-hidden border-b border-border/80 bg-surface-container-lowest/80">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[65%] bg-no-repeat bg-right bg-cover opacity-85" style="background-image: url('/assets/b1.jpg'); background-position: right center;"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0" style="background: linear-gradient(to right, rgba(248,250,252,0.98) 0%, rgba(248,250,252,0.94) 38%, rgba(248,250,252,0.72) 65%, rgba(248,250,252,0.22) 100%);"></div>
+        <div class="relative z-10 max-w-container-max mx-auto px-6 py-4 flex items-center justify-between gap-6">
+          <div class="flex flex-wrap items-center gap-5">
+            <h1 class="font-headline text-[30px] lg:text-[34px] font-bold tracking-tight leading-tight text-on-surface" data-i18n="title_overview">Tổng quan Trend</h1>
+            <span class="h-5 w-px bg-border" aria-hidden="true"></span>
+            <div class="inline-flex items-center gap-4" aria-label="Nguồn báo theo dõi">
+              <img src="/assets/logo-thanhnien.svg" alt="Thanh Niên" class="h-4 w-auto object-contain" />
+              <img src="/assets/logo-tuoitre.svg" alt="Tuổi Trẻ" class="h-4 w-auto object-contain" />
+              <img src="/assets/logo-vietnamnet.png" alt="VietNamNet" class="h-5 w-auto object-contain" />
+            </div>
+          </div>
+          <button id="btnExportCsv" type="button" class="inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded bg-surface-container-lowest/95 backdrop-blur-sm border border-border text-on-surface-body hover:bg-surface-container-low hover:border-primary hover:text-primary transition-colors cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+            <span class="font-label text-label-md" data-i18n="btn_export">Xuất CSV</span>
+          </button>
+        </div>
+      </section>
+
+      <section aria-label="Bộ lọc" class="max-w-container-max mx-auto px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <div role="group" aria-label="Nhánh phát hiện" class="inline-flex rounded bg-surface-container-low p-1 border border-border">
+            <button type="button" data-branch="event" class="branch-btn px-3 py-1 rounded bg-surface-container-lowest text-on-surface border border-border font-label text-label-md font-semibold transition-colors cursor-pointer">
+              <span data-i18n="branch_event">Sự kiện</span>
+            </button>
+            <button type="button" data-branch="term" class="branch-btn px-3 py-1 rounded bg-transparent text-on-surface-body hover:text-primary font-label text-label-md transition-colors cursor-pointer">
+              <span data-i18n="branch_term">Từ khóa</span>
+            </button>
+          </div>
+
+          <div class="inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-on-surface-variant text-[16px]" aria-hidden="true">date_range</span>
+            <input type="text" id="filterStart" value="2023-01-01" readonly aria-label="Start date" class="date-input px-2.5 py-1 rounded bg-surface-container-lowest border border-border text-[13px] font-body text-on-surface-body tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none w-[104px] cursor-pointer" />
+            <span class="text-on-surface-variant">–</span>
+            <input type="text" id="filterEnd" value="2026-11-07" readonly aria-label="End date" class="date-input px-2.5 py-1 rounded bg-surface-container-lowest border border-border text-[13px] font-body text-on-surface-body tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none w-[104px] cursor-pointer" />
+          </div>
+
+          <div id="archetypeDropdown" class="relative inline-block">
+            <button type="button" id="archetypeTrigger" aria-haspopup="listbox" aria-expanded="false" class="px-3 py-1 rounded bg-surface-container-lowest border border-border text-[13px] font-body text-on-surface-body hover:border-primary/60 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none inline-flex items-center justify-between gap-2 min-w-[190px] max-w-[250px] cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed">
+              <span id="archetypeLabel" class="truncate" data-i18n="opt_all_arch">Tất cả hình thái</span>
+              <span id="archetypeChevron" class="material-symbols-outlined text-[16px] text-on-surface-variant transition-transform duration-150 shrink-0" aria-hidden="true">expand_more</span>
+            </button>
+            <div id="archetypeMenu" role="listbox" class="hidden absolute left-0 top-full mt-1.5 z-50 w-72 rounded-lg bg-surface-container-lowest border border-border shadow-lg py-1 max-h-72 overflow-y-auto"></div>
+          </div>
+
+          <label class="inline-flex items-center gap-2 px-1.5 py-1 cursor-pointer">
+            <input id="filterConfirmed" type="checkbox" class="rounded border-border text-primary focus:ring-primary/20" />
+            <span class="font-body text-[13.5px] font-medium text-on-surface-body" data-i18n="chk_cross">Xác nhận chéo A↔B</span>
+          </label>
+        </div>
+
+        <label class="relative inline-flex items-center">
+          <span class="material-symbols-outlined absolute left-2.5 text-on-surface-variant text-[16px] pointer-events-none" aria-hidden="true">search</span>
+          <input id="filterQuery" type="search" placeholder="Tìm kiếm..." data-i18n-ph="search_ph" class="pl-8 pr-3 py-1 rounded bg-surface-container-lowest border border-border text-[13.5px] font-body text-on-surface-body placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none w-56" />
+        </label>
+      </section>
+    </div>
+
+    <!-- EVENT DETAIL Sticky Hero + Headline & Metrics Strip -->
+    <div class="sticky-view-bar hidden" id="stickyBar-event-detail">
+      <section class="relative w-full overflow-hidden border-b border-border/80 bg-surface-container-lowest/80">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[65%] bg-no-repeat bg-right bg-cover opacity-85" style="background-image: url('/assets/b1.jpg'); background-position: right center;"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0" style="background: linear-gradient(to right, rgba(248,250,252,0.98) 0%, rgba(248,250,252,0.94) 38%, rgba(248,250,252,0.72) 65%, rgba(248,250,252,0.22) 100%);"></div>
+        <div class="relative z-10 max-w-container-max mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-6">
+          <h1 class="font-headline text-[30px] lg:text-[34px] font-bold tracking-tight leading-tight text-on-surface" data-i18n="title_detail">Giải phẫu Sự kiện</h1>
+        </div>
+      </section>
+
+      <section class="max-w-container-max mx-auto px-6 py-3 flex flex-col gap-1.5">
+        <div class="flex flex-wrap items-baseline gap-3">
+          <span id="evIdChip" class="font-id text-[12px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded">—</span>
+          <h2 id="evTitle" class="font-headline text-[17px] lg:text-[19px] font-medium text-on-surface leading-snug">—</h2>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-4 text-[14px]">
+            <span id="evPeriod" class="font-body text-on-surface-body tabular-nums">—</span>
+            <span class="h-4 w-px bg-border" aria-hidden="true"></span>
+            <span id="evTotalArts" class="font-headline text-[13.5px] font-semibold text-on-surface-body tabular-nums">—</span>
+            <span class="h-4 w-px bg-border" aria-hidden="true"></span>
+            <span id="evWeight" class="font-headline text-[13.5px] font-semibold text-on-surface-body tabular-nums">—</span>
+            <span class="h-4 w-px bg-border" aria-hidden="true"></span>
+            <span id="evLift" class="font-headline text-[13.5px] text-primary font-semibold tabular-nums">—</span>
+            <span class="h-4 w-px bg-border" aria-hidden="true"></span>
+            <span id="evSources" class="font-headline text-[13.5px] font-semibold text-on-surface-body tabular-nums">—</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-[13px]">
+            <span id="evConfirm" class="font-label text-micro-label uppercase text-on-surface">—</span>
+            <span class="h-3.5 w-px bg-border" aria-hidden="true"></span>
+            <span id="evArchetype" class="font-body text-on-surface-variant">—</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- LIFECYCLES Sticky Hero -->
+    <div class="sticky-view-bar hidden" id="stickyBar-lifecycles">
+      <section class="relative w-full overflow-hidden bg-surface-container-lowest/80">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[65%] bg-no-repeat bg-right bg-cover opacity-85" style="background-image: url('/assets/b1.jpg'); background-position: right center;"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0" style="background: linear-gradient(to right, rgba(248,250,252,0.98) 0%, rgba(248,250,252,0.94) 38%, rgba(248,250,252,0.72) 65%, rgba(248,250,252,0.22) 100%);"></div>
+        <div class="relative z-10 max-w-container-max mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-6">
+          <h1 class="font-headline text-[30px] lg:text-[34px] font-bold tracking-tight leading-tight text-on-surface" data-i18n="title_lifecycles">Hình thái Vòng đời</h1>
+          <span id="lcMetaCount" class="font-label text-label-md text-on-surface-variant bg-surface-container-lowest/90 border border-border px-3 py-1 rounded tabular-nums">—</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- VALIDATION Sticky Hero -->
+    <div class="sticky-view-bar hidden" id="stickyBar-validation">
+      <section class="relative w-full overflow-hidden bg-surface-container-lowest/80">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-[65%] bg-no-repeat bg-right bg-cover opacity-85" style="background-image: url('/assets/b1.jpg'); background-position: right center;"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0" style="background: linear-gradient(to right, rgba(248,250,252,0.98) 0%, rgba(248,250,252,0.94) 38%, rgba(248,250,252,0.72) 65%, rgba(248,250,252,0.22) 100%);"></div>
+        <div class="relative z-10 max-w-container-max mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-6">
+          <h1 class="font-headline text-[30px] lg:text-[34px] font-bold tracking-tight leading-tight text-on-surface" data-i18n="title_validation">Mô phỏng &amp; Kiểm chứng</h1>
+          <div class="inline-flex items-center gap-3">
+            <label class="inline-flex items-center gap-2">
+              <span class="font-label text-micro-label uppercase text-on-surface-variant" data-i18n="lbl_replay_date">Ngày phát lại</span>
+              <input type="text" id="replayDate" value="2026-06-01" readonly aria-label="As-of date" class="date-input px-2.5 py-1 rounded bg-surface-container-lowest border border-border text-[13px] font-body text-on-surface-body tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none w-[108px] cursor-pointer" />
+            </label>
+            <span id="valAlertBadge" class="px-2.5 py-1 rounded bg-primary/10 border border-primary/25 text-primary font-label text-label-md tabular-nums">0 cảnh báo</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Main Scrollable Content -->
+  <main class="relative z-10 flex-1 w-full max-w-container-max mx-auto px-6 py-5 flex flex-col gap-5">
+
+    <!-- TAB 1: OVERVIEW (Exact Stitch Two-Frame Statistics & Graph + Table) -->
+    <div id="panel-overview" class="view-panel flex flex-col gap-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <!-- Left Frame: Statistics -->
+        <section aria-label="Chỉ số tổng quan" class="lg:col-span-4 bg-surface-container-lowest border border-border rounded-lg p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-center justify-between border-b border-border pb-3">
+            <h2 class="font-title text-[16px] font-semibold text-on-surface" data-i18n="sec_stats">Chỉ số tổng quan</h2>
+            <span class="font-label text-micro-label uppercase text-on-surface-variant tabular-nums">2023–2026</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-x-6 gap-y-4 flex-1 content-center">
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-micro-label uppercase text-on-surface-variant">Event Trends</span>
+              <span id="kpiEventTotal" class="font-headline text-kpi-md font-bold text-on-surface tabular-nums">—</span>
+              <span id="kpiFilteredSub" class="text-[12px] text-on-surface-variant tabular-nums">—</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-micro-label uppercase text-on-surface-variant">Term Bursts</span>
+              <span id="kpiTermTotal" class="font-headline text-kpi-md font-bold text-on-surface tabular-nums">—</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-micro-label uppercase text-on-surface-variant" data-i18n="kpi_arch">Hình thái</span>
+              <span id="kpiSelectedK" class="font-headline text-kpi-md font-bold text-on-surface tabular-nums">—</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-micro-label uppercase text-on-surface-variant" data-i18n="kpi_valid">Ngày hợp lệ</span>
+              <span id="kpiValidDays" class="font-headline text-kpi-md font-bold text-on-surface tabular-nums">—</span>
+              <span id="kpiMaskedSub" class="text-[12px] text-on-surface-variant tabular-nums">—</span>
+            </div>
+            <div class="col-span-2 pt-3 border-t border-border flex items-baseline justify-between gap-3">
+              <span class="font-label text-micro-label uppercase text-on-surface-variant" data-i18n="kpi_cross">Xác nhận chéo Top-100</span>
+              <span id="kpiCrossConf" class="font-headline text-kpi-md font-bold text-primary tabular-nums">—</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Frame: Dual-Axis Graph -->
+        <section class="lg:col-span-8 bg-surface-container-lowest border border-border rounded-lg p-5 flex flex-col justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-title text-[16px] font-semibold text-on-surface">
+              <span data-i18n="chart_corpus_pre">Lưu lượng bài</span> <span class="math" data-tex="N(t)"></span> <span data-i18n="chart_corpus_post">&amp; Mật độ Trend / tháng</span>
+            </h2>
+          </div>
+          <div id="chartCorpus" class="w-full" style="height:260px;"></div>
+        </section>
+      </div>
+
+      <!-- Full-width Trend Catalog Table -->
+      <section class="bg-surface-container-lowest border border-border rounded-lg overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-border flex flex-wrap items-center justify-between gap-3">
+          <h2 class="font-title text-[16px] font-semibold text-on-surface" data-i18n="sec_catalog">Danh mục Trend</h2>
+          <div class="flex items-center gap-3">
+            <span id="catalogCountLabel" class="text-[12.5px] font-medium text-on-surface-variant tabular-nums">—</span>
+            <div class="inline-flex items-center gap-1.5">
+              <button id="btnPrevPage" type="button" class="w-7 h-7 rounded border border-border bg-surface-container-lowest text-on-surface hover:border-primary disabled:opacity-40 cursor-pointer">‹</button>
+              <span id="pagerInfo" class="text-[12px] text-on-surface-variant tabular-nums min-w-[48px] text-center">1 / 1</span>
+              <button id="btnNextPage" type="button" class="w-7 h-7 rounded border border-border bg-surface-container-lowest text-on-surface hover:border-primary disabled:opacity-40 cursor-pointer">›</button>
+            </div>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-[13.5px]">
+            <thead>
+              <tr class="border-b border-border bg-surface/60">
+                <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant">Trend ID</th>
+                <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_name">Tên sự kiện / thực thể</th>
+                <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_onset">Bắt đầu</th>
+                <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_peak">Đỉnh</th>
+                <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_articles">Số bài</th>
+                <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant">Burst Weight</th>
+                <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant">Surprise</th>
+                <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_sources">Nguồn</th>
+                <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant">A↔B</th>
+              </tr>
+            </thead>
+            <tbody id="catalogTbody" class="divide-y divide-border/70"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: EVENT DETAIL (Exact Stitch 2-Column Split: Left Charts, Right Tall Article List) -->
+    <div id="panel-event-detail" class="view-panel hidden flex flex-col gap-5">
+      <div id="evLinksBar" class="hidden bg-surface-container-lowest border border-border rounded-lg px-4 py-2.5 flex flex-wrap items-center gap-2"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left Column (~58%) -->
+        <div class="lg:col-span-7 flex flex-col gap-5 min-w-0">
+          <section class="bg-surface-container-lowest border border-border rounded-lg p-5 flex flex-col gap-2">
+            <h2 class="font-title text-[16px] font-semibold text-on-surface">
+              <span data-i18n="chart_ev_vol">Diễn biến</span> <span class="math" data-tex="y_e(t)"></span> vs. <span class="math" data-tex="\hat{\lambda}_e(t)"></span>
+            </h2>
+            <div id="chartEventVolume" class="w-full" style="height:260px;"></div>
+          </section>
+
+          <section class="bg-surface-container-lowest border border-border rounded-lg p-5 flex flex-col gap-2">
+            <h2 class="font-title text-[16px] font-semibold text-on-surface">
+              Poisson Surprise <span class="math" data-tex="S_{\text{Pois}}(e,t)"></span> &nbsp;·&nbsp; <span class="math" data-tex="\alpha = 10^{-3}"></span>
+            </h2>
+            <div id="chartEventSurprise" class="w-full" style="height:210px;"></div>
+          </section>
+
+          <section class="bg-surface-container-lowest border border-border rounded-lg p-5 flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="font-title text-[16px] font-semibold text-on-surface" data-i18n="chart_ev_src">Phân rã theo nguồn báo</h2>
+              <div class="flex items-center gap-3.5">
+                <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-source-thanhnien inline-block"></i><img src="/assets/logo-thanhnien.svg" alt="Thanh Niên" class="h-3.5 w-auto object-contain" /></span>
+                <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-source-tuoitre inline-block"></i><img src="/assets/logo-tuoitre.svg" alt="Tuổi Trẻ" class="h-3.5 w-auto object-contain" /></span>
+                <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-source-vietnamnet inline-block"></i><img src="/assets/logo-vietnamnet.png" alt="VietNamNet" class="h-4 w-auto object-contain" /></span>
+              </div>
+            </div>
+            <div id="chartEventSources" class="w-full" style="height:210px;"></div>
+          </section>
+        </div>
+
+        <!-- Right Column (~42%): Sticky Article Count + Long Scrollable List -->
+        <aside class="lg:col-span-5 lg:sticky lg:top-[236px] min-w-0">
+          <div class="bg-surface-container-lowest border border-border rounded-lg overflow-hidden flex flex-col" style="max-height: calc(100vh - 252px);">
+            <div role="tablist" aria-label="Phạm vi bài báo" class="grid grid-cols-2 border-b border-border bg-surface/60">
+              <button type="button" role="tab" data-art-scope="burst" aria-selected="true" class="art-scope-tab px-4 py-2.5 text-[13px] font-semibold border-b-2 border-primary text-primary bg-surface-container-lowest transition-colors cursor-pointer">
+                <span data-i18n="tab_art_burst">Thuộc Burst</span>
+              </button>
+              <button type="button" role="tab" data-art-scope="all" aria-selected="false" class="art-scope-tab px-4 py-2.5 text-[13px] font-medium border-b-2 border-transparent text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer">
+                <span data-i18n="tab_art_all">Toàn bộ sự kiện</span>
+              </button>
+            </div>
+            <div class="px-5 py-4 border-b border-border bg-surface-container-lowest flex items-center justify-between gap-3">
+              <div>
+                <span class="font-label text-micro-label uppercase text-on-surface-variant" data-i18n="sec_articles">Số bài báo gốc</span>
+                <div id="evArticlesCount" class="font-headline text-[24px] font-bold text-on-surface tabular-nums leading-tight">—</div>
+              </div>
+              <div id="evSourceCounts" class="flex flex-wrap justify-end gap-1.5"></div>
+            </div>
+            <div id="evArticlesList" class="overflow-y-auto flex-1 divide-y divide-border/70"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- TAB 3: LIFECYCLES -->
+    <div id="panel-lifecycles" class="view-panel hidden flex flex-col gap-5">
+      <section class="bg-surface-container-lowest border border-border rounded-lg p-5 flex flex-col gap-2">
+        <h2 class="font-title text-[16px] font-semibold text-on-surface">
+          <span data-i18n="chart_lc_pre">Centroid hình thái vòng đời</span> (<span class="math" data-tex="K = 4"></span>, <span class="math" data-tex="\tau = 0"></span>)
+        </h2>
+        <div id="chartCentroids" class="w-full" style="height:370px;"></div>
+      </section>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <section class="lg:col-span-7 bg-surface-container-lowest border border-border rounded-lg overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-border">
+            <h2 class="font-title text-[16px] font-semibold text-on-surface" data-i18n="sec_profiles">Đặc trưng cụm</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[13.5px]">
+              <thead>
+                <tr class="border-b border-border bg-surface/60">
+                  <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant">Cluster</th>
+                  <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_arch">Hình thái</th>
+                  <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_num_trends">Số Trend</th>
+                  <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_share">Tỷ trọng</th>
+                  <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_dur">Độ dài TB</th>
+                  <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_avg_weight">Weight TB</th>
+                </tr>
+              </thead>
+              <tbody id="lcProfilesTbody" class="divide-y divide-border/70"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="lg:col-span-5 bg-surface-container-lowest border border-border rounded-lg overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-border flex items-center justify-between">
+            <h2 class="font-title text-[16px] font-semibold text-on-surface"><span data-i18n="sec_ksel">Chọn số cụm</span> <span class="math" data-tex="K"></span></h2>
+            <span class="font-label text-micro-label uppercase text-primary tabular-nums">K = 4</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[13.5px]">
+              <thead>
+                <tr class="border-b border-border bg-surface/60">
+                  <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant">K</th>
+                  <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant">Silhouette</th>
+                  <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant">Davies–Bouldin</th>
+                </tr>
+              </thead>
+              <tbody id="lcKSelTbody" class="divide-y divide-border/70"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- TAB 4: VALIDATION -->
+    <div id="panel-validation" class="view-panel hidden flex flex-col gap-5">
+      <section class="bg-surface-container-lowest border border-border rounded-lg overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-border flex items-center justify-between">
+          <h2 class="font-title text-[16px] font-semibold text-on-surface" data-i18n="sec_alerts">Cảnh báo bùng phát trực tuyến</h2>
+          <span id="valAlertsDate" class="text-[12.5px] font-medium text-on-surface-variant tabular-nums">—</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-[13.5px]">
+            <thead>
+              <tr class="border-b border-border bg-surface/60">
+                <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant">Event ID</th>
+                <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_event">Sự kiện</th>
+                <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_articles">Số bài</th>
+                <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant">Baseline</th>
+                <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant">Lift</th>
+                <th class="px-4 py-2.5 text-right font-label text-micro-label uppercase text-on-surface-variant">Surprise</th>
+                <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_sources">Nguồn</th>
+                <th class="px-4 py-2.5 font-label text-micro-label uppercase text-on-surface-variant" data-i18n="col_arch">Hình thái</th>
+              </tr>
+            </thead>
+            <tbody id="valAlertsTbody" class="divide-y divide-border/70"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <section class="bg-surface-container-lowest border border-border rounded-lg p-5 flex flex-col gap-2">
+          <h2 class="font-title text-[16px] font-semibold text-on-surface" data-i18n="chart_quarterly">Trend theo quý (2023Q1 – 2026Q4)</h2>
+          <div id="chartQuarterly" class="w-full" style="height:290px;"></div>
+        </section>
+
+        <section class="bg-surface-container-lowest border border-border rounded-lg p-5 flex flex-col gap-2">
+          <h2 class="font-title text-[16px] font-semibold text-on-surface" data-i18n="chart_sens">Độ bền tham số (Top-100 Overlap %)</h2>
+          <div id="chartSensitivity" class="w-full" style="height:290px;"></div>
+        </section>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <section class="bg-surface-container-lowest border border-border rounded-lg p-5 flex flex-col gap-3">
+          <h2 class="font-title text-[16px] font-semibold text-on-surface">Precision@K</h2>
+          <div id="valPrecisionGrid" class="grid grid-cols-3 gap-3"></div>
+        </section>
+
+        <section class="bg-surface-container-lowest border border-border rounded-lg p-5 flex flex-col gap-3">
+          <h2 class="font-title text-[16px] font-semibold text-on-surface" data-i18n="sec_latency">Độ trễ Online</h2>
+          <div id="valLatencyGrid" class="grid grid-cols-3 gap-3"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Subtle Bottom B1 Gradient Background (Exact Stitch placement) -->
+  <div aria-hidden="true" class="pointer-events-none absolute bottom-0 inset-x-0 h-56 z-0 overflow-hidden">
+    <div class="absolute inset-0 bg-no-repeat bg-bottom bg-cover opacity-20" style="background-image: url('/assets/b1.jpg');"></div>
+    <div class="absolute inset-0" style="background: linear-gradient(to bottom, #f8fafc 0%, rgba(248,250,252,0.75) 60%, rgba(248,250,252,0.4) 100%);"></div>
+  </div>
+
+  <!-- Exact Stitch Solid Crimson Footer -->
+  <footer class="relative z-10 mt-auto bg-primary text-white border-t border-primary">
+    <div class="max-w-container-max mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4 text-[13px] font-body text-white/90">
+      <span>Hanoi University of Science and Technology</span>
+      <span class="font-semibold text-white">IT4142E - Group 02</span>
+    </div>
+  </footer>
+
+  <script src="/static/app.js?v=20261229b"></script>
+</body>
+</html>

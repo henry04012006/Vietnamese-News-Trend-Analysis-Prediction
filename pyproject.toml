@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dashboard = ["streamlit>=1.35", "plotly>=5.22"]
+dashboard = ["streamlit>=1.35", "plotly>=5.22", "starlette>=0.37", "uvicorn>=0.30"]
 reranker = ["torch>=2.2", "transformers>=4.38", "sentencepiece>=0.1.99"]
 ablation = ["openpyxl>=3.1,<4"]
 sensitivity = ["tabulate>=0.9"]

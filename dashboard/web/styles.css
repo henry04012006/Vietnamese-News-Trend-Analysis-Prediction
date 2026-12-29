@@ -1,0 +1,189 @@
+/* Minimal helper styles paired with Stitch tailwind.config.js */
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.font-id {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.katex {
+  font-size: 1.02em;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.clickable-row {
+  cursor: pointer;
+}
+
+.clickable-row:hover {
+  background-color: #f1f5f9 !important;
+}
+
+.highlight-row {
+  background-color: rgba(157, 29, 31, 0.06) !important;
+  color: #9D1D1F;
+  font-weight: 600;
+}
+
+.src-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* Shimmer Skeleton Loading Animation */
+@keyframes vnnbd-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  display: block;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #eef2f6 25%, #f8fafc 50%, #eef2f6 75%);
+  background-size: 200% 100%;
+  animation: vnnbd-shimmer 1.35s ease-in-out infinite;
+}
+
+.skeleton-inline {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.skeleton-chart {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+}
+
+/* Custom Flatpickr Calendar Theme matching Stitch Design System */
+.flatpickr-calendar {
+  font-family: 'Hanken Grotesk', system-ui, sans-serif !important;
+  font-variant-numeric: tabular-nums;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.10), 0 4px 10px -6px rgba(15, 23, 42, 0.08) !important;
+  padding: 6px;
+  width: 286px !important;
+}
+
+.flatpickr-calendar::before,
+.flatpickr-calendar::after {
+  display: none !important;
+}
+
+.flatpickr-months {
+  padding: 2px 2px 6px;
+  align-items: center;
+}
+
+.flatpickr-months .flatpickr-month {
+  color: #0f172a !important;
+  fill: #0f172a !important;
+  height: 32px;
+}
+
+.flatpickr-current-month {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #0f172a !important;
+  padding-top: 4px !important;
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months {
+  font-family: 'Hanken Grotesk', system-ui, sans-serif !important;
+  font-weight: 600 !important;
+  color: #0f172a !important;
+  background: #ffffff !important;
+  border-radius: 4px;
+}
+
+.flatpickr-current-month input.cur-year {
+  font-family: 'Hanken Grotesk', system-ui, sans-serif !important;
+  font-weight: 600 !important;
+  color: #0f172a !important;
+}
+
+.flatpickr-months .flatpickr-prev-month,
+.flatpickr-months .flatpickr-next-month {
+  color: #64748b !important;
+  fill: #64748b !important;
+  padding: 6px !important;
+  border-radius: 4px;
+}
+
+.flatpickr-months .flatpickr-prev-month:hover,
+.flatpickr-months .flatpickr-next-month:hover {
+  background: #f1f5f9 !important;
+  color: #9D1D1F !important;
+  fill: #9D1D1F !important;
+}
+
+.flatpickr-months .flatpickr-prev-month:hover svg,
+.flatpickr-months .flatpickr-next-month:hover svg {
+  fill: #9D1D1F !important;
+}
+
+span.flatpickr-weekday {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b !important;
+}
+
+.flatpickr-day {
+  color: #1e293b !important;
+  border-radius: 5px !important;
+  font-size: 13px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  max-width: 36px !important;
+}
+
+.flatpickr-day:hover,
+.flatpickr-day:focus {
+  background: #f1f5f9 !important;
+  border-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+.flatpickr-day.today {
+  border-color: rgba(157, 29, 31, 0.45) !important;
+}
+
+.flatpickr-day.selected,
+.flatpickr-day.selected:hover,
+.flatpickr-day.selected:focus,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange {
+  background: #9D1D1F !important;
+  border-color: #9D1D1F !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+.flatpickr-day.flatpickr-disabled,
+.flatpickr-day.prevMonthDay,
+.flatpickr-day.nextMonthDay {
+  color: #cbd5e1 !important;
+}

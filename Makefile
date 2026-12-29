@@ -1,7 +1,7 @@
 PYTHON ?= python3
 .DEFAULT_GOAL := help
 
-.PHONY: help pipeline p2 p3a p3b p4 p5 p6 p7 dashboard test
+.PHONY: help pipeline p2 p3a p3b p4 p5 p6 p7 dashboard web-dashboard test
 
 pipeline:
 	$(PYTHON) scripts/run_pipeline.py
@@ -17,6 +17,7 @@ help:
 	@echo "  make p6    - Phase 6: Trend lifecycle shape clustering"
 	@echo "  make p7    - Phase 7: Trend evaluation & human sample export"
 	@echo "  make dashboard - Open the dashboard from existing pipeline artifacts"
+	@echo "  make web-dashboard - Open the custom web dashboard on http://127.0.0.1:8501"
 	@echo "  make test      - Run unit and integration tests"
 
 p2:
@@ -42,6 +43,9 @@ p7:
 
 dashboard:
 	PYTHONPATH=src $(PYTHON) -m streamlit run dashboard/app.py
+
+web-dashboard:
+	PYTHONPATH=src $(PYTHON) -m uvicorn dashboard.web_server:app --host 127.0.0.1 --port 8501
 
 test:
 	PYTHONPATH=src $(PYTHON) -m unittest discover -s tests -v
