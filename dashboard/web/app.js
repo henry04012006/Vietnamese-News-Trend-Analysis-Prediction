@@ -188,6 +188,12 @@ const state = {
     lifecycles: null,
     validation: null,
   },
+  dirty: {
+    overview: false,
+    'event-detail': false,
+    lifecycles: false,
+    validation: false,
+  },
 };
 
 function t(key) {
@@ -242,7 +248,7 @@ function renderPlot(id, traces, layout) {
   if (el) {
     el.querySelectorAll('.skeleton').forEach((n) => n.remove());
   }
-  Plotly.react(id, traces, layout, PLOT_CFG);
+  Plotly.newPlot(id, traces, layout, PLOT_CFG);
 }
 
 function applyLang(lang) {
@@ -264,10 +270,25 @@ function applyLang(lang) {
       : 'lang-btn px-2.5 py-0.5 rounded-sm bg-transparent text-on-surface-body hover:text-on-surface font-label text-[12px] font-medium cursor-pointer transition-colors';
   });
   if (state.archetypesPopulated) renderArchetypeMenu();
-  if (state.cache.overview) renderOverview(state.cache.overview);
-  if (state.cache.event) renderEventDetail(state.cache.event);
-  if (state.cache.lifecycles) renderLifecycles(state.cache.lifecycles);
-  if (state.cache.validation) renderValidation(state.cache.validation);
+  state.dirty = {
+    overview: true,
+    'event-detail': true,
+    lifecycles: true,
+    validation: true,
+  };
+  if (state.tab === 'overview' && state.cache.overview) {
+    renderOverview(state.cache.overview);
+    state.dirty.overview = false;
+  } else if (state.tab === 'event-detail' && state.cache.event) {
+    renderEventDetail(state.cache.event);
+    state.dirty['event-detail'] = false;
+  } else if (state.tab === 'lifecycles' && state.cache.lifecycles) {
+    renderLifecycles(state.cache.lifecycles);
+    state.dirty.lifecycles = false;
+  } else if (state.tab === 'validation' && state.cache.validation) {
+    renderValidation(state.cache.validation);
+    state.dirty.validation = false;
+  }
 }
 
 function renderArchetypeMenu() {
@@ -335,13 +356,33 @@ function switchTab(tab) {
   });
 
   if (tab === 'overview') {
-    window.dispatchEvent(new Event('resize'));
+    if (state.dirty.overview && state.cache.overview) {
+      renderOverview(state.cache.overview);
+      state.dirty.overview = false;
+    } else {
+      window.dispatchEvent(new Event('resize'));
+    }
   } else if (tab === 'event-detail') {
-    ensureEventsAndLoad(state.selectedEventId, state.selectedTrendId);
+    if (state.dirty['event-detail'] && state.cache.event && state.selectedEventId) {
+      renderEventDetail(state.cache.event);
+      state.dirty['event-detail'] = false;
+    } else {
+      ensureEventsAndLoad(state.selectedEventId, state.selectedTrendId);
+    }
   } else if (tab === 'lifecycles') {
-    loadLifecycles();
+    if (state.dirty.lifecycles && state.cache.lifecycles) {
+      renderLifecycles(state.cache.lifecycles);
+      state.dirty.lifecycles = false;
+    } else {
+      loadLifecycles();
+    }
   } else if (tab === 'validation') {
-    loadValidation();
+    if (state.dirty.validation && state.cache.validation) {
+      renderValidation(state.cache.validation);
+      state.dirty.validation = false;
+    } else {
+      loadValidation();
+    }
   }
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
