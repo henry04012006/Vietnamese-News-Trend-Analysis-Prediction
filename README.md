@@ -101,6 +101,17 @@ make dashboard
 make test
 ```
 
+### Chạy Web Dashboard (giao diện web tùy biến)
+
+Sau khi đặt thư mục `data/` vào gốc dự án, chạy trực tiếp bằng 2 lệnh:
+
+```bash
+python -m pip install -e ".[dashboard]"
+python dashboard/web_server.py
+```
+
+Hoặc dùng `make web-dashboard`, sau đó mở trình duyệt tại `http://127.0.0.1:8501`. *(Bản Streamlit gốc vẫn chạy bình thường qua `make dashboard`.)*
+
 Các đầu ra chính trong `data/processed/` gồm chuỗi theo ngày ở `timeseries/`, danh mục `trends/trend_catalog.parquet` và bảng phân nhóm `patterns/trend_lifecycle_clusters.parquet`. Báo cáo đánh giá Phase 7 nằm ở `data/interim/phase7_evaluation_summary.json`.
 
 ## Chạy lại sensitivity và ablation
